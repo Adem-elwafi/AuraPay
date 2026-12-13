@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
-import { lazy, Suspense, type JSX } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef, type JSX } from 'react'
 import Layout from './components/Layout'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ThemeProvider } from './theme/ThemeProvider'
@@ -63,6 +63,20 @@ function RedirectToSection({ hash }: { hash: string }) {
   return <Navigate to={{ pathname: '/dashboard', search, hash }} replace />
 }
 
+/** A new page starts at the top. Hash changes and hash targets are left to the page itself. */
+function ScrollToTop() {
+  const { pathname, hash } = useLocation()
+  const previousPathname = useRef(pathname)
+
+  useLayoutEffect(() => {
+    if (previousPathname.current === pathname) return
+    previousPathname.current = pathname
+    if (!hash) window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+  }, [pathname, hash])
+
+  return null
+}
+
 function App() {
   return (
     <ThemeProvider defaultTheme="emerald">
@@ -70,6 +84,7 @@ function App() {
         <PreferencesProvider>
           <ToastProvider>
             <BrowserRouter>
+              <ScrollToTop />
               <AuthProvider>
                 <Suspense fallback={<PageSkeleton />}>
                   <Routes>

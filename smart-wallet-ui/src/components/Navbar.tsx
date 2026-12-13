@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
   Bell,
   CheckCircle2,
@@ -10,6 +10,12 @@ import {
   AlertTriangle,
   FlaskConical,
   WifiOff,
+  LogOut,
+  Moon,
+  RefreshCw,
+  Settings,
+  Sun,
+  User as UserIcon,
 } from "lucide-react";
 import Logo from "./brand/Logo";
 import { Avatar, Badge, Kbd } from "./ui/primitives";
@@ -25,13 +31,16 @@ export interface NavbarProps {
   onOpenMobileSidebar?: () => void;
 }
 
+const menuItem =
+  "flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-start text-xs font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-2)] focus:outline-none focus-visible:bg-[var(--surface-2)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
+
 const iconBtn =
   "relative grid h-9 w-9 place-items-center rounded-xl border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] transition-colors duration-200 hover:text-[var(--text)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
 
 export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
   const location = useLocation();
   const { t } = useLanguage();
-  const { theme } = useTheme();
+  const { theme, toggleTheme } = useTheme();
   const tr = useTr();
   const { simulatedOffline } = useSyncEngine();
   const {
@@ -40,6 +49,7 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
     unreadCount,
     markAllAsRead,
     clearNotifications,
+    logout,
   } = useAuth();
 
   const [showNotifications, setShowNotifications] = useState(false);
@@ -58,7 +68,51 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showNotifications]);
 
-  const navigate = useNavigate();
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement>(null);
+  const closeAccountMenu = () => setShowAccountMenu(false);
+
+  // Account menu: focus the first item, close on Escape or a press outside
+  useEffect(() => {
+    if (!showAccountMenu) return;
+    accountRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const onPointerDown = (e: PointerEvent) => {
+      if (!accountRef.current?.contains(e.target as Node)) setShowAccountMenu(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setShowAccountMenu(false);
+      accountTriggerRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [showAccountMenu]);
+
+  // Arrow keys move between menu items; Tab leaves the menu and closes it
+  const handleMenuKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Tab") {
+      closeAccountMenu();
+      accountTriggerRef.current?.focus();
+      return;
+    }
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    const next: Record<string, number> = {
+      ArrowDown: (index + 1) % items.length,
+      ArrowUp: (index - 1 + items.length) % items.length,
+      Home: 0,
+      End: items.length - 1,
+    };
+    if (!(e.key in next)) return;
+    e.preventDefault();
+    items[next[e.key]]?.focus();
+  };
+
   const displayName = user?.fullName || user?.username || "Membre";
 
   const isDemo = isDemoSession();
@@ -67,6 +121,9 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
   const demoLabel = tr("demo_sandbox", { fr: "Bac à sable démo", en: "Demo Sandbox", ar: "بيئة تجريبية" });
   const offlineLabel = tr("offline_simulated", { fr: "Hors-ligne simulé", en: "Offline Simulated", ar: "عدم اتصال محاكى" });
   const unreadLabel = tr("unread", { fr: "non lues", en: "unread", ar: "غير مقروءة" });
+
+  const syncCenterLabel = tr("sync_center", { fr: "Centre de synchro", en: "Sync Center", ar: "مركز المزامنة" });
+  const accountMenuLabel = tr("account_menu", { fr: "Menu du compte", en: "Account menu", ar: "قائمة الحساب" });
 
   const getPageTitle = () => {
     if (location.pathname === "/settings") return t("nav_settings");
@@ -100,18 +157,18 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
     >
       <div className="pointer-events-auto flex h-[3.75rem] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/95 ps-3 pe-2.5 shadow-xs backdrop-blur-md md:ps-4">
         {/* Left Section: brand, page title */}
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2 md:gap-3">
           {/* Compact mark on mobile (BottomNav is the primary nav; the avatar opens the drawer) */}
-          <span className="md:hidden">
+          <span className="shrink-0 md:hidden">
             <Logo to="/dashboard" compact />
           </span>
           <span className="hidden shrink-0 md:block">
             <Logo to="/dashboard" theme={theme === "dark" ? "dark" : "light"} />
           </span>
 
-          {/* Desktop page title */}
+          {/* Page title */}
           <span aria-hidden className="hidden h-5 w-px bg-[var(--line)] md:block" />
-          <h1 className="hidden truncate text-sm font-semibold tracking-tight text-[var(--text)] md:block">
+          <h1 className="min-w-0 truncate text-sm font-semibold tracking-tight text-[var(--text)]">
             {getPageTitle()}
           </h1>
         </div>
@@ -255,17 +312,88 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
             )}
           </div>
 
-          {/* Desktop User Profile Pill (Quixotic style) */}
-          <button
-            type="button"
-            onClick={() => navigate("/profile")}
-            className="hidden md:flex items-center gap-2 ps-1 pe-3 py-1 rounded-full border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-            title={t("nav_profile")}
-          >
-            <Avatar name={displayName} size={28} />
-            <span className="text-xs font-semibold text-[var(--text)] max-w-[100px] truncate">{displayName}</span>
-            <ChevronDown className="h-3.5 w-3.5 text-[var(--muted)]" />
-          </button>
+          {/* Desktop account menu */}
+          <div className="relative hidden md:block" ref={accountRef}>
+            <button
+              ref={accountTriggerRef}
+              type="button"
+              onClick={() => setShowAccountMenu((prev) => !prev)}
+              className="flex items-center gap-2 ps-1 pe-3 py-1 rounded-full border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              title={accountMenuLabel}
+              aria-haspopup="menu"
+              aria-expanded={showAccountMenu}
+            >
+              <Avatar name={displayName} size={28} />
+              <span className="text-xs font-semibold text-[var(--text)] max-w-[100px] truncate">{displayName}</span>
+              <ChevronDown
+                className={cn(
+                  "h-3.5 w-3.5 text-[var(--muted)] transition-transform duration-200 motion-reduce:transition-none",
+                  showAccountMenu && "rotate-180"
+                )}
+                aria-hidden
+              />
+            </button>
+
+            {showAccountMenu && (
+              <div className="absolute end-0 top-full z-50 mt-3 w-60 rounded-2xl border border-[var(--line-strong)] bg-[var(--surface)] p-1.5 text-[var(--text)] shadow-xl">
+                <div className="mb-1.5 border-b border-[var(--line)] px-3 pb-2.5 pt-1.5">
+                  <p className="truncate text-xs font-semibold">{displayName}</p>
+                  {user?.email && <p className="truncate text-[11px] text-[var(--muted)]">{user.email}</p>}
+                </div>
+                <div role="menu" aria-label={accountMenuLabel} onKeyDown={handleMenuKeyDown}>
+                  <Link to="/profile" role="menuitem" onClick={closeAccountMenu} className={menuItem}>
+                    <UserIcon className="h-4 w-4 text-[var(--muted)]" aria-hidden />
+                    {t("nav_profile")}
+                  </Link>
+                  <Link to="/settings" role="menuitem" onClick={closeAccountMenu} className={menuItem}>
+                    <Settings className="h-4 w-4 text-[var(--muted)]" aria-hidden />
+                    {t("nav_settings")}
+                  </Link>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      closeAccountMenu();
+                      openSyncCenter();
+                    }}
+                    className={menuItem}
+                  >
+                    <RefreshCw className="h-4 w-4 text-[var(--muted)]" aria-hidden />
+                    {syncCenterLabel}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      closeAccountMenu();
+                      toggleTheme();
+                    }}
+                    className={menuItem}
+                  >
+                    {theme === "dark" ? (
+                      <Sun className="h-4 w-4 text-[var(--muted)]" aria-hidden />
+                    ) : (
+                      <Moon className="h-4 w-4 text-[var(--muted)]" aria-hidden />
+                    )}
+                    {theme === "dark" ? t("settings_theme_light") : t("settings_theme_dark")}
+                  </button>
+                  <div role="separator" className="my-1.5 h-px bg-[var(--line)]" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      closeAccountMenu();
+                      logout();
+                    }}
+                    className={cn(menuItem, "hover:bg-[var(--negative-15)] hover:text-[var(--negative)]")}
+                  >
+                    <LogOut className="h-4 w-4 rtl:-scale-x-100" aria-hidden />
+                    {t("nav_logout")}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Quick Avatar pill on mobile: opens the sidebar drawer (account, preferences, logout) */}
           <button

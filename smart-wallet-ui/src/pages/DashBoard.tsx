@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDownLeft, Send, X, History, Minus, Plus, ChevronDown, ChevronUp, BarChart2 } from "lucide-react";
+import { ArrowDownLeft, Send, History, Minus, Plus, ChevronDown, ChevronUp, BarChart2 } from "lucide-react";
 import axios from "axios";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import Button from "../components/ui/Button";
 import BottomSheet from "../components/ui/BottomSheet";
@@ -17,7 +17,7 @@ import type { Translations } from "../lib/i18n";
 import { usePreferences } from "../context/PreferencesContext";
 import { useToast } from "../context/ToastContext";
 import { useTr } from "../components/useTr";
-import { isDemoSession } from "../components/appEvents";
+import { isDemoSession, type QuickActionMode } from "../components/appEvents";
 import { TransactionUndoToast } from "../components/ui/TransactionUndoToast";
 import { DayDetailsModal } from "../components/DayDetailsModal";
 import {
@@ -36,6 +36,34 @@ import { scrollToAnchor } from "../lib/scrollToAnchor";
 
 /** A local entry is considered already applied server-side if a matching server transaction exists close in time. */
 const DEDUPE_WINDOW_MS = 10 * 60 * 1000;
+
+type ActiveSection = "dashboard" | "cards" | "transactions" | "analytics";
+
+/** Anchor ids per section; RecentActivity has a mobile and a desktop copy. */
+const SECTION_ANCHORS: [ActiveSection, string[]][] = [
+  ["cards", ["cards"]],
+  ["transactions", ["transactions", "transactions-desktop"]],
+  ["analytics", ["analytics"]],
+];
+
+/** The visible section closest to 140px below the top of the viewport. */
+function findActiveSection(): ActiveSection {
+  if (window.scrollY < 120) return "dashboard";
+  let active: ActiveSection = "dashboard";
+  let bestDistance = Infinity;
+  for (const [section, ids] of SECTION_ANCHORS) {
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (!el || el.getClientRects().length === 0) continue;
+      const distance = Math.abs(el.getBoundingClientRect().top - 140);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        active = section;
+      }
+    }
+  }
+  return active;
+}
 
 /** Translation keys for categories that are not (or no longer) in the user's preferences. */
 const CATEGORY_KEYS: Record<string, keyof Translations> = {
@@ -102,6 +130,7 @@ export default function DashboardPage() {
   const { monthlyBudget, alertThreshold, currency, categories, discreetMode } = usePreferences();
   const { showToast } = useToast();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const [transactions, setTransactions] = useState<TransactionResponse[]>([]);
   // Offline entries stored in IndexedDB and not yet synchronised (reactive)
@@ -166,15 +195,69 @@ export default function DashboardPage() {
     return () => window.clearTimeout(id);
   }, [location.hash, location.key]);
 
-  // Escape closes History Modal
+  // Quick action requested from another page through router state: open it once, then clear it
   useEffect(() => {
-    if (!isHistoryModalOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsHistoryModalOpen(false);
+    const quickAction = (location.state as { quickAction?: QuickActionMode } | null)?.quickAction;
+    if (!quickAction) return;
+    queueMicrotask(() => {
+      setActionModal({ open: true, mode: quickAction });
+      navigate(
+        { pathname: location.pathname, search: location.search, hash: location.hash },
+        { replace: true, state: null }
+      );
+    });
+  }, [location, navigate]);
+
+  // Section navigation while already on the dashboard
+  useEffect(() => {
+    let timer: number | undefined;
+    const handleScrollToSection = (e: Event) => {
+      const hash = (e as CustomEvent<{ hash?: string }>).detail?.hash ?? "";
+      if (hash === "#analytics") setMobileAnalyticsOpen(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (!hash || hash === "#dashboard") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+        scrollToAnchor(hash);
+      }, 60);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isHistoryModalOpen]);
+    window.addEventListener("vaultis-scroll-to-section", handleScrollToSection);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("vaultis-scroll-to-section", handleScrollToSection);
+    };
+  }, []);
+
+  // Full-page spinner: the sections only exist once this is false
+  const initializing =
+    sessionLoading || ((txLoading || analyticsLoading) && displayedTransactions.length === 0 && !dashboardStats);
+
+  // Tell the navigation which section is on screen
+  useEffect(() => {
+    if (initializing) return;
+    let current: ActiveSection | null = null;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const section = findActiveSection();
+      if (section === current) return;
+      current = section;
+      window.dispatchEvent(new CustomEvent("vaultis-active-section", { detail: { section } }));
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    schedule(); // deferred so navigation listeners mounted after this page receive it
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [initializing]);
 
   const firstName = useMemo(() => {
     if (user?.fullName?.trim()) {
@@ -275,7 +358,7 @@ export default function DashboardPage() {
     if (actionModal.open) {
       setTimeout(() => {
         setActionModal({ open: false, mode: "deposit" });
-      }, 1500);
+      }, 900);
     }
   }, [loadData, loadAnalytics, refreshUserData, actionModal.open]);
 
@@ -446,7 +529,7 @@ export default function DashboardPage() {
       ? tr("analytics_load_failed", { fr: "Impossible de charger les analyses financières.", ar: "تعذر تحميل التحليلات المالية.", en: "Could not load your financial analytics." })
       : null);
 
-  if (sessionLoading || ((txLoading || analyticsLoading) && displayedTransactions.length === 0 && !dashboardStats)) {
+  if (initializing) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center text-[var(--accent-light)]">
         <div className="flex flex-col items-center gap-4">
@@ -646,45 +729,20 @@ export default function DashboardPage() {
         </aside>
       </div>
 
-      {/* History Modal ("Tout voir") */}
-      {isHistoryModalOpen && (
-        <div
-          className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setIsHistoryModalOpen(false);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={t('history_title')}
-            className="relative flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-[28px] border border-[var(--line-strong)] bg-[var(--surface-overlay)] shadow-2xl text-[var(--text)]"
-          >
-            <div className="flex shrink-0 items-center justify-between border-b border-[var(--line)] bg-[var(--surface-overlay)] px-6 py-4 sm:px-7">
-              <h3 className="flex items-center gap-2 text-xl font-bold text-[var(--text)]">
-                <History className="h-5 w-5 text-[var(--accent)]" />
-                {t('history_title')}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsHistoryModalOpen(false)}
-                className="grid h-8 w-8 place-items-center rounded-xl border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)] cursor-pointer"
-                aria-label={t('close')}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="custom-scrollbar flex-1 overflow-y-auto p-6 sm:p-7">
-              <TransactionsList
-                transactions={displayedTransactions}
-                currentAccountNumber={wallet?.accountNumber}
-                showControls={true}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* History ("Tout voir") */}
+      <BottomSheet
+        isOpen={isHistoryModalOpen}
+        onClose={() => setIsHistoryModalOpen(false)}
+        title={t('history_title')}
+        size="lg"
+        headerIcon={<History className="h-5 w-5 text-[var(--accent)]" aria-hidden />}
+      >
+        <TransactionsList
+          transactions={displayedTransactions}
+          currentAccountNumber={wallet?.accountNumber}
+          showControls={true}
+        />
+      </BottomSheet>
 
       {/* Quick Action: BottomSheet on Mobile, Modal on Desktop */}
       <BottomSheet

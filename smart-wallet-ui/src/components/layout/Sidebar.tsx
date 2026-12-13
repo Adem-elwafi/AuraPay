@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType, type MouseEvent, type TouchEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { liveQuery } from "dexie";
 import {
@@ -25,7 +25,14 @@ import { formatMoney } from "../../lib/format";
 import type { Language } from "../../lib/i18n";
 import { cn } from "../../lib/cn";
 import SyncStatusBadge from "../SyncStatusBadge";
-import { openQuickAction, openSyncCenter } from "../appEvents";
+import {
+  jumpToDashboardSection,
+  openQuickAction,
+  openSyncCenter,
+  sectionFromHash,
+  useActiveDashboardSection,
+} from "../appEvents";
+import { getScrollBehavior } from "../../lib/scrollToAnchor";
 import { usePreferences } from "../../context/PreferencesContext";
 import { db, getCurrentOwnerId } from "../../lib/db";
 
@@ -53,7 +60,8 @@ const ICON_BTN = cn(
   "grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] transition-colors duration-200 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:text-[var(--text)] cursor-pointer",
   FOCUS
 );
-const LANGUAGES: { value: Language; label: string }[] = [
+const SWIPE_CLOSE_PX = 70;
+const LANGUAGES:{ value: Language; label: string }[] = [
   { value: "fr", label: "FR" },
   { value: "ar", label: "عربي" },
   { value: "en", label: "EN" },
@@ -68,6 +76,11 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
   const { currency, monthlyBudget, discreetMode } = usePreferences();
   const asideRef = useRef<HTMLElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
+  const [activeSection, setActiveSection] = useActiveDashboardSection();
+
+  // Drawer swipe: `sign` points toward the start edge (left in LTR, right in RTL)
+  const swipeRef = useRef<{ x: number; y: number; sign: number; axis: "x" | "y" | null; distance: number } | null>(null);
+  const [dragX, setDragX] = useState(0);
 
   // Current month's debits: read from Dexie, overridden by the dashboard's figure when it publishes one
   const [monthlySpent, setMonthlySpent] = useState(0);
@@ -150,16 +163,52 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
   }, [location.pathname, location.hash, onCollapse, onCloseMobile]);
 
   const isLinkActive = (to: string, hash: string) => {
-    if (hash) return location.pathname === "/dashboard" && location.hash === hash;
-    if (to === "/dashboard") return location.pathname === "/dashboard" && !location.hash;
-    return location.pathname === to;
+    const isDashboardItem = to.split("#")[0] === "/dashboard";
+    if (!isDashboardItem) return location.pathname === to;
+    return location.pathname === "/dashboard" && activeSection === sectionFromHash(hash);
   };
 
-  // The dashboard's hash effect handles scrolling to anchors; plain routes go back to the top.
-  const handleNavClick = (hash: string) => {
+  const handleNavClick = (e: MouseEvent, to: string, hash: string) => {
     onCloseMobile();
     onCollapse();
-    if (!hash) window.scrollTo({ top: 0, behavior: "smooth" });
+    // Modified clicks (new tab, new window) keep the browser's behaviour
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (to.split("#")[0] !== location.pathname) return; // the router takes it from here
+    if (location.pathname === "/dashboard") {
+      e.preventDefault();
+      setActiveSection(sectionFromHash(hash));
+      jumpToDashboardSection(hash, navigate);
+    } else {
+      window.scrollTo({ top: 0, behavior: getScrollBehavior() });
+    }
+  };
+
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    const { clientX, clientY } = e.touches[0];
+    const sign = getComputedStyle(e.currentTarget).direction === "rtl" ? 1 : -1;
+    swipeRef.current = e.touches.length === 1 ? { x: clientX, y: clientY, sign, axis: null, distance: 0 } : null;
+  };
+
+  const handleTouchMove = (e: TouchEvent<HTMLDivElement>) => {
+    const swipe = swipeRef.current;
+    if (!swipe) return;
+    const dx = e.touches[0].clientX - swipe.x;
+    const dy = e.touches[0].clientY - swipe.y;
+    // Lock the axis on the first clear movement so vertical scrolling never drags the drawer
+    if (!swipe.axis) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+      swipe.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    }
+    if (swipe.axis !== "x") return;
+    swipe.distance = Math.max(0, dx * swipe.sign);
+    setDragX(swipe.distance * swipe.sign);
+  };
+
+  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    const shouldClose = e.type === "touchend" && (swipeRef.current?.distance ?? 0) > SWIPE_CLOSE_PX;
+    swipeRef.current = null;
+    setDragX(0);
+    if (shouldClose) onCloseMobile();
   };
 
   const handleQuickAddExpense = () => {
@@ -203,7 +252,7 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
         <Link
           to={to}
           replace={location.pathname === to.split("#")[0]}
-          onClick={() => handleNavClick(hash)}
+          onClick={(e) => handleNavClick(e, to, hash)}
           aria-current={active ? "page" : undefined}
           aria-label={rail ? label : undefined}
           title={rail ? label : undefined}
@@ -219,7 +268,7 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
           {active && (
             <span
               aria-hidden
-              className="absolute start-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-[var(--accent)] shadow-[0_0_10px_var(--accent-40)]"
+              className="absolute start-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-[var(--accent)]"
             />
           )}
           <Icon
@@ -360,7 +409,7 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
         >
           <Link
             to="/profile"
-            onClick={() => handleNavClick("")}
+            onClick={(e) => handleNavClick(e, "/profile", "")}
             className={cn("flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-0.5", FOCUS)}
             aria-label={rail ? t("nav_profile") : undefined}
             title={rail ? displayName : undefined}
@@ -458,8 +507,13 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
           role="dialog"
           aria-modal="true"
           aria-label={t("nav_section_main")}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchEnd}
+          style={dragX ? { transform: `translateX(${dragX}px)`, transition: "none" } : undefined}
           className={cn(
-            "absolute inset-y-0 start-0 w-[18rem] max-w-[85vw] overflow-hidden rounded-e-[28px] border-e border-[var(--line-strong)] bg-[var(--surface-1)] pt-[env(safe-area-inset-top)] text-[var(--text)] shadow-2xl",
+            "absolute inset-y-0 start-0 touch-pan-y w-[18rem] max-w-[85vw] overflow-hidden rounded-e-[28px] border-e border-[var(--line-strong)] bg-[var(--surface-1)] pt-[env(safe-area-inset-top)] text-[var(--text)] shadow-2xl",
             "transition-transform duration-300",
             EASE,
             mobileOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full"

@@ -13,6 +13,11 @@ import TextField from "./ui/TextField";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_RE = /^[a-zA-Z0-9_.-]{3,30}$/;
 
+// Autofocus only from md up: on phones it opens the keyboard over the screen on load
+function isDesktopViewport(): boolean {
+  return typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px)").matches;
+}
+
 export default function Register() {
   const navigate = useNavigate();
   const { loginLocal, loginSuccess } = useAuth();
@@ -239,12 +244,16 @@ export default function Register() {
             icon={User}
             type="text"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="next"
             placeholder="adem_dev"
             value={form.username}
             onChange={update("username")}
             error={errors.username}
-            inputClassName="text-sm"
-            autoFocus
+            inputClassName="text-base sm:text-sm"
+            autoFocus={isDesktopViewport()}
           />
 
           <TextField
@@ -252,11 +261,13 @@ export default function Register() {
             icon={UserCheck}
             type="text"
             autoComplete="name"
+            autoCapitalize="words"
+            enterKeyHint="next"
             placeholder="Adem Larbi"
             value={form.fullName}
             onChange={update("fullName")}
             error={errors.fullName}
-            inputClassName="text-sm"
+            inputClassName="text-base sm:text-sm"
           />
         </div>
 
@@ -266,11 +277,15 @@ export default function Register() {
           type="email"
           inputMode="email"
           autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="next"
           placeholder="adem@exemple.com"
           value={form.email}
           onChange={update("email")}
           error={errors.email}
-          inputClassName="text-sm"
+          inputClassName="text-base sm:text-sm"
         />
 
         <TextField
@@ -278,6 +293,7 @@ export default function Register() {
           icon={Lock}
           type={showPassword ? "text" : "password"}
           autoComplete="new-password"
+          enterKeyHint="go"
           placeholder="••••••••"
           value={form.password}
           onChange={update("password")}
@@ -287,7 +303,7 @@ export default function Register() {
             en: "At least 8 characters.",
             ar: "8 أحرف على الأقل.",
           })}
-          inputClassName="text-sm"
+          inputClassName="text-base sm:text-sm"
           trailing={
             <button
               type="button"
@@ -305,7 +321,7 @@ export default function Register() {
                       ar: "إظهار كلمة المرور",
                     })
               }
-              className="grid h-8 w-8 place-items-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--surface-3)] hover:text-[var(--text)] cursor-pointer"
+              className="grid h-8 w-8 max-md:h-10 max-md:w-10 max-md:-me-2 shrink-0 place-items-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--surface-3)] hover:text-[var(--text)] cursor-pointer"
             >
               {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
             </button>
@@ -313,7 +329,7 @@ export default function Register() {
         />
 
         <div className="pt-0.5">
-          <label className="flex cursor-pointer select-none items-start gap-2 text-[11px] text-[var(--muted)]">
+          <label className="flex cursor-pointer select-none items-start gap-2 max-md:py-1.5 max-md:text-xs text-[11px] text-[var(--muted)]">
             <input
               type="checkbox"
               checked={form.acceptTerms}
@@ -353,7 +369,7 @@ export default function Register() {
             variant="primary"
             size="md"
             loading={loading}
-            className="h-11 px-12 rounded-full bg-[#10b981] hover:bg-[#059669] text-white text-xs sm:text-sm font-bold uppercase tracking-wider shadow-lg shadow-emerald-500/25 active:scale-95 transition-all"
+            className="min-h-[46px] w-full sm:w-auto px-10 rounded-xl bg-[#10b981] hover:bg-[#059669] text-white text-sm font-bold tracking-wide shadow-lg shadow-emerald-500/25 active:scale-[0.98] transition-all"
           >
             {loading ? t("processing") : t("register_button")}
           </Button>

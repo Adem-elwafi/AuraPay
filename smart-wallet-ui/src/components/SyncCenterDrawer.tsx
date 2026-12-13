@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { AlertTriangle, CheckCircle2, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import Button from "./ui/Button";
 import { isDemoSession } from "./appEvents";
@@ -18,15 +19,234 @@ export interface SyncCenterDrawerProps {
 
 const TITLE: Fallback = { fr: "Centre de synchronisation", en: "Sync center", ar: "مركز المزامنة" };
 
-export default function SyncCenterDrawer({ isOpen, onClose }: SyncCenterDrawerProps) {
-  const { panelRef, onKeyDown } = useDialog(isOpen, onClose);
-  const tr = useTr();
+const MOBILE_BREAKPOINT_PX = 768;
+const HANDLE_SLOP_PX = 4;
+const BODY_SLOP_PX = 8;
+const DISMISS_DISTANCE_PX = 90;
+const DISMISS_RATIO = 0.25;
+const FLICK_VELOCITY = 0.45; // px/ms
+const FLICK_MIN_PX = 28;
+const VELOCITY_WINDOW_MS = 100;
+const EXIT_MS = 180;
 
-  if (!isOpen) return null;
+type SwipeAxis = "x" | "y";
+
+interface DrawerGesture {
+  startX: number;
+  startY: number;
+  isRtl: boolean;
+  fromBody: boolean;
+  fromInteractive: boolean;
+  canSwipeDown: boolean;
+  axis: SwipeAxis | null;
+  offset: number;
+  samples: { pos: number; t: number }[];
+}
+
+function isScrolledDown(target: Element, body: HTMLElement): boolean {
+  for (let el: Element | null = target; el; el = el.parentElement) {
+    if (el.scrollTop > 0) return true;
+    if (el === body) break;
+  }
+  return false;
+}
+
+export default function SyncCenterDrawer({ isOpen, onClose }: SyncCenterDrawerProps) {
+  return isOpen ? <OpenSyncCenterDrawer onClose={onClose} /> : null;
+}
+
+function OpenSyncCenterDrawer({ onClose }: { onClose: () => void }) {
+  const { panelRef, onKeyDown } = useDialog(true, onClose);
+  const tr = useTr();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const gestureRef = useRef<DrawerGesture | null>(null);
+  const exitTimerRef = useRef<number | undefined>(undefined);
+  const onCloseRef = useRef(onClose);
+
+  const [dragOffset, setDragOffset] = useState<{ axis: SwipeAxis | null; value: number; isRtl: boolean }>({
+    axis: null,
+    value: 0,
+    isRtl: false,
+  });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dismissState, setDismissState] = useState<{ axis: SwipeAxis; isRtl: boolean } | null>(null);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => () => window.clearTimeout(exitTimerRef.current), []);
+
+  const isDismissing = dismissState !== null;
+
+  const startGesture = (
+    x: number,
+    y: number,
+    time: number,
+    isRtl: boolean,
+    fromBody: boolean,
+    fromInteractive: boolean,
+    canSwipeDown: boolean
+  ) => {
+    gestureRef.current = {
+      startX: x,
+      startY: y,
+      isRtl,
+      fromBody,
+      fromInteractive,
+      canSwipeDown,
+      axis: null,
+      offset: 0,
+      samples: [{ pos: 0, t: time }],
+    };
+  };
+
+  const moveGesture = (x: number, y: number, time: number): boolean => {
+    const gesture = gestureRef.current;
+    if (!gesture) return false;
+
+    const deltaX = x - gesture.startX;
+    const deltaY = y - gesture.startY;
+    const outwardX = gesture.isRtl ? -deltaX : deltaX;
+
+    if (!gesture.axis) {
+      const slop = gesture.fromBody ? BODY_SLOP_PX : HANDLE_SLOP_PX;
+      const horizontalOutward = outwardX > 0 && outwardX > Math.abs(deltaY);
+      const verticalDown = gesture.canSwipeDown && deltaY > 0 && deltaY > Math.abs(deltaX);
+
+      if (horizontalOutward && outwardX > slop) {
+        gesture.axis = "x";
+        setIsDragging(true);
+      } else if (verticalDown && deltaY > slop) {
+        gesture.axis = "y";
+        setIsDragging(true);
+      } else {
+        if (gesture.fromBody && !horizontalOutward && !verticalDown && Math.max(Math.abs(deltaX), Math.abs(deltaY)) > slop) {
+          gestureRef.current = null;
+          return false;
+        }
+        return !gesture.fromInteractive && (horizontalOutward || verticalDown);
+      }
+    }
+
+    const pos = gesture.axis === "x" ? Math.max(0, outwardX) : Math.max(0, deltaY);
+    gesture.offset = pos;
+    gesture.samples.push({ pos, t: time });
+    while (gesture.samples.length > 2 && time - gesture.samples[0].t > VELOCITY_WINDOW_MS) {
+      gesture.samples.shift();
+    }
+    setDragOffset({ axis: gesture.axis, value: pos, isRtl: gesture.isRtl });
+    return true;
+  };
+
+  const endGesture = (time: number, cancelled = false) => {
+    const gesture = gestureRef.current;
+    gestureRef.current = null;
+    if (!gesture?.axis) return;
+    setIsDragging(false);
+
+    const first = gesture.samples[0];
+    const last = gesture.samples[gesture.samples.length - 1];
+    const velocity =
+      time - last.t > VELOCITY_WINDOW_MS ? 0 : (last.pos - first.pos) / Math.max(1, last.t - first.t);
+
+    const panel = panelRef.current;
+    const dim = gesture.axis === "x" ? (panel?.offsetWidth ?? 0) : (panel?.offsetHeight ?? 0);
+    const dismiss =
+      !cancelled &&
+      (gesture.offset > DISMISS_DISTANCE_PX ||
+        (dim > 0 && gesture.offset > dim * DISMISS_RATIO) ||
+        (velocity > FLICK_VELOCITY && gesture.offset > FLICK_MIN_PX));
+
+    if (!dismiss) {
+      setDragOffset({ axis: null, value: 0, isRtl: gesture.isRtl });
+      return;
+    }
+
+    setDismissState({ axis: gesture.axis, isRtl: gesture.isRtl });
+    exitTimerRef.current = window.setTimeout(() => {
+      onCloseRef.current();
+      setDismissState(null);
+      setDragOffset({ axis: null, value: 0, isRtl: false });
+    }, EXIT_MS);
+  };
+
+  const gestureApi = useRef({ startGesture, moveGesture, endGesture, isDismissing });
+  useEffect(() => {
+    gestureApi.current = { startGesture, moveGesture, endGesture, isDismissing };
+  });
+
+  // Mobile (< md) touch swipe-to-dismiss: swipe toward outer edge (right in LTR, left in RTL) or swipe down
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    const onStart = (e: TouchEvent) => {
+      if (window.innerWidth >= MOBILE_BREAKPOINT_PX || gestureApi.current.isDismissing) return;
+      if (e.touches.length !== 1) {
+        gestureApi.current.endGesture(e.timeStamp, true);
+        return;
+      }
+      const target = e.target as Element;
+      const body = scrollRef.current;
+      const fromBody = Boolean(body?.contains(target));
+      const canSwipeDown = !fromBody || !body || !isScrolledDown(target, body);
+      const fromInteractive = fromBody && Boolean(target.closest("button, input, select, textarea, a, label"));
+      const isRtl =
+        document.documentElement.dir === "rtl" || window.getComputedStyle(panel).direction === "rtl";
+      const { clientX, clientY } = e.touches[0];
+      gestureApi.current.startGesture(clientX, clientY, e.timeStamp, isRtl, fromBody, fromInteractive, canSwipeDown);
+    };
+
+    const onMove = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const { clientX, clientY } = e.touches[0];
+      if (gestureApi.current.moveGesture(clientX, clientY, e.timeStamp) && e.cancelable) {
+        e.preventDefault();
+      }
+    };
+
+    const onEnd = (e: TouchEvent) => gestureApi.current.endGesture(e.timeStamp);
+    const onCancel = (e: TouchEvent) => gestureApi.current.endGesture(e.timeStamp, true);
+
+    panel.addEventListener("touchstart", onStart, { passive: true });
+    panel.addEventListener("touchmove", onMove, { passive: false });
+    panel.addEventListener("touchend", onEnd);
+    panel.addEventListener("touchcancel", onCancel);
+    return () => {
+      panel.removeEventListener("touchstart", onStart);
+      panel.removeEventListener("touchmove", onMove);
+      panel.removeEventListener("touchend", onEnd);
+      panel.removeEventListener("touchcancel", onCancel);
+    };
+  }, [panelRef]);
+
+  let transform: string | undefined;
+  if (dismissState) {
+    if (dismissState.axis === "x") {
+      transform = dismissState.isRtl ? "translateX(-100%)" : "translateX(100%)";
+    } else {
+      transform = "translateY(100%)";
+    }
+  } else if (dragOffset.axis && dragOffset.value > 0) {
+    if (dragOffset.axis === "x") {
+      transform = `translateX(${dragOffset.isRtl ? -dragOffset.value : dragOffset.value}px)`;
+    } else {
+      transform = `translateY(${dragOffset.value}px)`;
+    }
+  }
 
   return (
     <div className="fixed inset-0 z-[var(--z-modal)]">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} aria-hidden />
+      <div
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        style={{
+          opacity: Math.max(0.08, isDismissing ? 0 : 1 - dragOffset.value / 340),
+          transition: isDragging ? "none" : `opacity ${EXIT_MS}ms ease-out`,
+        }}
+        onClick={onClose}
+        aria-hidden
+      />
       <div
         ref={panelRef}
         role="dialog"
@@ -34,16 +254,33 @@ export default function SyncCenterDrawer({ isOpen, onClose }: SyncCenterDrawerPr
         aria-label={tr("sync_title", TITLE)}
         tabIndex={-1}
         onKeyDown={onKeyDown}
+        style={{
+          transform,
+          transition: isDragging ? "none" : `transform ${EXIT_MS}ms ease-out`,
+          willChange: "transform",
+        }}
         className="sw-drawer-in absolute inset-y-0 end-0 flex w-full max-w-md flex-col border-s border-[var(--line-strong)] bg-[var(--surface-overlay)] pt-[env(safe-area-inset-top)] text-[var(--text)] shadow-2xl outline-none"
       >
-        <DrawerBody onClose={onClose} focusPanel={() => panelRef.current?.focus()} />
+        <DrawerBody
+          onClose={onClose}
+          focusPanel={() => panelRef.current?.focus()}
+          scrollRef={scrollRef}
+        />
       </div>
     </div>
   );
 }
 
 /** Mounted only while open, so the queue isn't watched by a closed drawer. */
-function DrawerBody({ onClose, focusPanel }: { onClose: () => void; focusPanel: () => void }) {
+function DrawerBody({
+  onClose,
+  focusPanel,
+  scrollRef,
+}: {
+  onClose: () => void;
+  focusPanel: () => void;
+  scrollRef: RefObject<HTMLDivElement | null>;
+}) {
   const { t } = useLanguage();
   const tr = useTr();
   // The preference setter also drives the engine; the engine's own setter would leave preferences stale
@@ -136,7 +373,7 @@ function DrawerBody({ onClose, focusPanel }: { onClose: () => void; focusPanel: 
 
   return (
     <>
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-4">
+      <div className="flex shrink-0 touch-none items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-4 md:touch-auto">
         <h2 className="text-base font-bold tracking-tight">{tr("sync_title", TITLE)}</h2>
         <button
           type="button"
@@ -148,7 +385,10 @@ function DrawerBody({ onClose, focusPanel }: { onClose: () => void; focusPanel: 
         </button>
       </div>
 
-      <div className="custom-scrollbar flex-1 space-y-4 overflow-y-auto px-5 py-4 pb-[max(env(safe-area-inset-bottom),1rem)]">
+      <div
+        ref={scrollRef}
+        className="custom-scrollbar flex-1 space-y-4 overflow-y-auto overscroll-y-contain px-5 py-4 pb-[max(env(safe-area-inset-bottom),1rem)]"
+      >
         <dl className="space-y-2 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-4 text-xs">
           {facts.map(({ label, value }) => (
             <div key={label} className="flex items-center justify-between gap-3">
