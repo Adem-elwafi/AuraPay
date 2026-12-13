@@ -4,6 +4,7 @@ import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.simp.SimpMessageType;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
@@ -21,7 +22,10 @@ import java.security.Principal;
 @RequiredArgsConstructor
 public class JwtChannelInterceptor implements ChannelInterceptor {
 
+    private static final String TOPIC_PREFIX = "/topic/";
     private static final String WALLET_TOPIC_PREFIX = "/topic/wallet/";
+    // Caractères qui font d'une destination un motif Ant pour le SimpleBroker
+    private static final String PATTERN_CHARS = "*#?{";
 
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
@@ -38,17 +42,30 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
             accessor.setUser(authenticate(accessor.getFirstNativeHeader("Authorization")));
         } else if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
             // Un utilisateur ne peut écouter que le topic de son propre wallet
-            Principal user = accessor.getUser();
+            checkSubscription(accessor.getUser(), accessor.getDestination());
+        } else if (SimpMessageType.MESSAGE.equals(accessor.getMessageType())) {
+            // SEND (ou trame MESSAGE forgée) : seul le serveur publie sur les topics
             String destination = accessor.getDestination();
-            if (user == null) {
-                throw new AccessDeniedException("Unauthenticated STOMP session");
-            }
-            if (destination != null && destination.startsWith(WALLET_TOPIC_PREFIX)
-                    && !destination.equals(WALLET_TOPIC_PREFIX + user.getName())) {
-                throw new AccessDeniedException("Cannot subscribe to another user's wallet");
+            if (destination != null && destination.startsWith(TOPIC_PREFIX)) {
+                throw new AccessDeniedException("Clients cannot publish directly to wallet topics");
             }
         }
         return message;
+    }
+
+    private void checkSubscription(Principal user, String destination) {
+        if (user == null) {
+            throw new AccessDeniedException("Unauthenticated STOMP session");
+        }
+        if (destination == null) {
+            return;
+        }
+        if (destination.chars().anyMatch(c -> PATTERN_CHARS.indexOf(c) >= 0)) {
+            throw new AccessDeniedException("Wildcard subscriptions are not allowed");
+        }
+        if (destination.startsWith(TOPIC_PREFIX) && !destination.equals(WALLET_TOPIC_PREFIX + user.getName())) {
+            throw new AccessDeniedException("Cannot subscribe to another user's wallet");
+        }
     }
 
     private UsernamePasswordAuthenticationToken authenticate(String authHeader) {

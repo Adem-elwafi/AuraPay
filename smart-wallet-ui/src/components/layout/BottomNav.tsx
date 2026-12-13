@@ -2,6 +2,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { LayoutDashboard, History, Plus, BarChart3, Settings } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { useLanguage } from "../../context/LanguageContext";
+import { openQuickAction } from "../appEvents";
+import { useTr } from "../useTr";
 
 export interface BottomNavProps {
   onQuickAction?: () => void;
@@ -11,6 +13,7 @@ export default function BottomNav({ onQuickAction }: BottomNavProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useLanguage();
+  const tr = useTr();
 
   const isCurrent = (to: string, hash?: string) => {
     if (hash) {
@@ -62,7 +65,7 @@ export default function BottomNav({ onQuickAction }: BottomNavProps) {
 
   return (
     <nav
-      aria-label="Navigation mobile"
+      aria-label={tr("nav_mobile", { fr: "Navigation mobile", en: "Mobile navigation", ar: "التنقل" })}
       className="md:hidden fixed bottom-0 inset-x-0 z-[var(--z-bottomnav)] bg-[var(--surface)]/90 backdrop-blur-xl border-t border-[var(--line-strong)] shadow-[0_-8px_30px_rgba(0,0,0,0.35)]"
       style={{
         paddingBottom: "max(env(safe-area-inset-bottom), 0.75rem)",
@@ -111,17 +114,16 @@ export default function BottomNav({ onQuickAction }: BottomNavProps) {
               if (onQuickAction) {
                 onQuickAction();
               } else {
-                // Dispatch event so any listening page or layout opens quick modal/bottom sheet
-                window.dispatchEvent(new CustomEvent("open-quick-action", { detail: { mode: "expense" } }));
+                openQuickAction("expense", location.pathname, navigate);
               }
             }}
-            aria-label="Action Rapide Dépense / Entrée"
-            className="group relative flex h-13 w-13 items-center justify-center rounded-full bg-gradient-to-tr from-emerald-600 to-teal-400 text-white shadow-[0_0_24px_rgba(16,185,129,0.55)] ring-4 ring-[var(--surface-1)] active:scale-95 transition-all duration-200 cursor-pointer"
+            aria-label={tr("nav_quick_action", { fr: "Action rapide : dépense ou entrée", en: "Quick action: expense or income", ar: "إجراء سريع: مصروف أو دخل" })}
+            className="group relative flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent)] text-white shadow-md ring-4 ring-[var(--surface)] hover:bg-[var(--accent-strong)] active:scale-95 transition-all duration-200 cursor-pointer"
           >
-            <Plus className="h-6 w-6 transition-transform duration-200 group-hover:rotate-90 text-slate-950 font-bold" />
+            <Plus className="h-5 w-5 transition-transform duration-200 group-hover:rotate-90" />
           </button>
           <span className="text-[10px] font-semibold text-[var(--text)] mt-1 tracking-tight">
-            Nouveau
+            {tr("nav_new", { fr: "Nouveau", en: "New", ar: "جديد" })}
           </span>
         </div>
 

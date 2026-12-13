@@ -4,5 +4,10 @@ import java.math.BigDecimal;
 
 public record ChartDataPoint(
         String label,
-        BigDecimal amount
-) {}
+        BigDecimal amount,
+        String date
+) {
+    public ChartDataPoint(String label, BigDecimal amount) {
+        this(label, amount, null);
+    }
+}

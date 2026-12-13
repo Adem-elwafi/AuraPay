@@ -1,10 +1,12 @@
-import { useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CreditCard, Lock, Settings2, Snowflake, ShieldCheck } from "lucide-react";
 import { Card, CardAction, CardHeader } from "../../components/ui/Card";
 import EliteCard from "../../components/brand/EliteCard";
 import { ProgressBar } from "../../components/ui/primitives";
 import { formatMoney } from "../../lib/format";
 import { useLanguage } from "../../context/LanguageContext";
+import { usePreferences } from "../../context/PreferencesContext";
+import { useToast } from "../../context/ToastContext";
+import { useTr } from "../../components/useTr";
 import type { Wallet } from "../../api/types";
 
 export interface BalancePanelProps {
@@ -21,23 +23,33 @@ export interface BalancePanelProps {
 export default function BalancePanel({
   wallet,
   holder,
-  monthlyLimit = 5000,
-  monthlySpent = 1286.4,
+  monthlyLimit,
+  monthlySpent = 0,
   onDepositClick,
   onWithdrawClick,
   onSettingsClick,
 }: BalancePanelProps) {
   const { t } = useLanguage();
-  const [isFrozen, setIsFrozen] = useState(false);
+  const tr = useTr();
+  const { showToast } = useToast();
+  const { currency, discreetMode, monthlyBudget, cardFrozen: isFrozen, toggleCardFrozen } = usePreferences();
+  const limit = monthlyLimit ?? monthlyBudget;
+  const money = (value: number) => (discreetMode ? "••••" : formatMoney(value, currency));
   const balance = wallet?.balance ?? 0;
   const walletId = wallet?.accountNumber
-    ? wallet.accountNumber.replace(/(.{4})/g, "$1 ").trim()
+    ? wallet.accountNumber.replace(/\s+/g, "").replace(/(.{4})/g, "$1 ").trim()
     : "SW-3 6395 5390 7";
 
-  const usedPct = Math.min(100, Math.max(0, (monthlySpent / monthlyLimit) * 100));
+  const usedPct = Math.min(100, Math.max(0, (monthlySpent / limit) * 100));
 
   const toggleFreeze = () => {
-    setIsFrozen((prev) => !prev);
+    toggleCardFrozen();
+    showToast({
+      type: "info",
+      message: isFrozen
+        ? tr("card_unfrozen_toast", { fr: "Carte réactivée.", ar: "تم تفعيل البطاقة.", en: "Card unfrozen." })
+        : tr("card_frozen_toast", { fr: "Carte gelée.", ar: "تم تجميد البطاقة.", en: "Card frozen." }),
+    });
   };
 
   return (
@@ -58,25 +70,18 @@ export default function BalancePanel({
             expiry="05/28"
             interactive
           />
-          {isFrozen && (
-            <div className="absolute inset-0 flex items-center justify-center rounded-[22px] bg-black/40 backdrop-blur-xs">
-              <span className="flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-950/80 px-4 py-1.5 text-xs font-semibold text-sky-200 shadow-lg">
-                <Snowflake className="h-3.5 w-3.5 animate-spin" style={{ animationDuration: "6s" }} />
-                {t('card_frozen')}
-              </span>
-            </div>
-          )}
         </div>
 
         <div className="flex h-full flex-col gap-4">
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-4">
+          <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-4">
             <div className="flex items-baseline justify-between">
               <p className="text-[13px] text-[var(--muted)] font-medium">{t('monthly_limit')}</p>
               <p className="tabular text-[13px] font-semibold text-[var(--text)]">{Math.round(usedPct)} %</p>
             </div>
             <ProgressBar value={usedPct} label={t('monthly_limit_used')} className="mt-3" />
-            <p className="tabular mt-2.5 text-[12px] text-[var(--subtle)]">
-              {formatMoney(monthlySpent)} {t('limit_spent_of')} {formatMoney(monthlyLimit)}
+            <p className="mt-2.5 text-[12px] text-[var(--subtle)]">
+              <span className="tabular">{money(monthlySpent)}</span> {t('limit_spent_of')}{" "}
+              <span className="tabular">{money(limit)}</span>
             </p>
           </div>
 
@@ -84,7 +89,7 @@ export default function BalancePanel({
             <button
               type="button"
               onClick={onDepositClick}
-              className="flex items-center gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-3 text-[13px] font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer shadow-2xs"
+              className="flex items-center gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--text)] transition hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)] cursor-pointer"
             >
               <ArrowDownLeft className="h-4 w-4 text-[var(--accent)]" aria-hidden />
               {t('deposit')}
@@ -93,7 +98,7 @@ export default function BalancePanel({
             <button
               type="button"
               onClick={onWithdrawClick}
-              className="flex items-center gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-3 text-[13px] font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer shadow-2xs"
+              className="flex items-center gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--text)] transition hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)] cursor-pointer"
             >
               <ArrowUpRight className="h-4 w-4 text-[var(--accent)]" aria-hidden />
               {t('withdraw')}
@@ -102,10 +107,10 @@ export default function BalancePanel({
             <button
               type="button"
               onClick={toggleFreeze}
-              className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-3 text-[13px] font-medium transition cursor-pointer shadow-2xs ${
+              className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-[13px] font-medium transition cursor-pointer ${
                 isFrozen
-                  ? "border-sky-500/30 bg-sky-500/10 text-sky-400"
-                  : "border-[var(--line)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--accent)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                  ? "border-sky-500/30 bg-sky-500/10 text-sky-500 dark:text-sky-400"
+                  : "border-[var(--line)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)]"
               }`}
             >
               <Snowflake className="h-4 w-4 text-[var(--accent)]" aria-hidden />
@@ -115,9 +120,9 @@ export default function BalancePanel({
             <button
               type="button"
               onClick={onSettingsClick}
-              className="flex items-center gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-3 text-[13px] font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer shadow-2xs"
+              className="flex items-center gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--text)] transition hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)] cursor-pointer"
             >
-              <Settings2 className="h-4 w-4 text-[var(--accent)]" aria-hidden />
+              <Settings2 className="h-4 w-4 text-[var(--muted)]" aria-hidden />
               {t('nav_settings')}
             </button>
           </div>

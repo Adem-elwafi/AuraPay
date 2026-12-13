@@ -28,6 +28,7 @@ graphify-out/
 smart-wallet-ui/graphify-out/
 capture_*.js
 take_*.js
+test_screenshot.png
 *.png
 !smart-wallet-ui/public/*.png
 !smart-wallet-ui/src/assets/*.png
@@ -35,3 +36,16 @@ smart-wallet-ui/public/reference_*
 smart-wallet-ui/public/vaultis_logo_concept.jpg
 smart-wallet-ui/public/logo-preview.html
 
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Test & build output
+coverage/
+*.tsbuildinfo
+
+# OS files
+desktop.ini
+Thumbs.db

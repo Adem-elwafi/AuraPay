@@ -1,84 +1,128 @@
-# 💎 SmartWallet (Vaultis) — The Elite Financial Platform
+# SmartWallet (Vaultis): an offline-first personal wallet
 
-[![React 19](https://img.shields.io/badge/Frontend-React%2019%20%2B%20TypeScript-61dafb?style=flat-square&logo=react)](https://react.dev/)
-[![Vite 8](https://img.shields.io/badge/Bundler-Vite%208-646cff?style=flat-square&logo=vite)](https://vitejs.dev/)
-[![Tailwind CSS v4](https://img.shields.io/badge/Styling-Tailwind%20CSS%20v4-38bdf8?style=flat-square&logo=tailwindcss)](https://tailwindcss.com/)
-[![Supabase Cloud](https://img.shields.io/badge/Cloud%20BaaS-Supabase%20(Always--On)-3ecf8e?style=flat-square&logo=supabase)](https://supabase.com/)
-[![IndexedDB Dexie](https://img.shields.io/badge/Offline--First-Dexie.js%20(IndexedDB)-7c3aed?style=flat-square)](https://dexie.org/)
-[![Spring Boot 4](https://img.shields.io/badge/Backend-Spring%20Boot%204%20%2F%20Java%2021-6db33f?style=flat-square&logo=springboot)](https://spring.io/projects/spring-boot)
-[![WebSockets STOMP](https://img.shields.io/badge/Real--time-STOMP%20%2F%20SockJS-f97316?style=flat-square)](https://stomp.github.io/)
-[![License MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square)](LICENSE)
+[![CI](https://github.com/Adem-elwafi/smart-wallet/actions/workflows/ci.yml/badge.svg)](https://github.com/Adem-elwafi/smart-wallet/actions/workflows/ci.yml)
+![React 19](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?logo=typescript&logoColor=white)
+![Vite 8](https://img.shields.io/badge/Vite-8-646cff?logo=vite&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-3ecf8e?logo=supabase&logoColor=white)
+![Spring Boot 4](https://img.shields.io/badge/Spring%20Boot-4%20%2F%20Java%2021-6db33f?logo=springboot&logoColor=white)
 
-> **L'élégance technologique au service de votre patrimoine.**  
-> SmartWallet est une plateforme financière personnelle haut de gamme combinant un design **Ultra Dark Luxury**, une architecture **Offline-First résiliente** et une synchronisation cloud instantanée à **0s de Cold-Start** ($0/mois).
+SmartWallet is an installable PWA for tracking money when the network is unreliable. Expenses and deposits can be recorded offline, kept in IndexedDB, and synchronised once the connection returns, with an idempotency key so a retry is not booked twice.
 
----
+It is built for the **Tunisian dinar (TND)**, which has three decimals (1 DT = 1,000 *millimes*), and speaks French, English and Arabic. *En bref : un portefeuille personnel offline-first, pensé pour le dinar tunisien.*
 
-## 📚 Documentation Technique Complète (`/docs/`)
+## 1-Click Live Demo and Offline Simulator
 
-Le projet dispose d'une suite documentaire exhaustive et pérenne pour accompagner les développeurs et agents autonomes :
+No account, database or backend is needed:
 
-| Document | Description | Lien |
-| :--- | :--- | :--- |
-| 🏗 **Architecture Système** | Modèle C4 complet, moteur de synchronisation Offline-First, idempotence `clientUuid`, diagrammes de flux et résolution de conflits. | [Consulter `docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
-| 🚀 **Guide de Déploiement** | Déploiement Local pas-à-pas, activation Supabase Cloud ($0/mois), Docker & Docker Compose, et installation Mobile PWA (iOS/Android). | [Consulter `docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) |
-| 🗄 **Base de Données** | Modèle relationnel ERD Mermaid, spécification PostgreSQL (Supabase), schémas Dexie.js (IndexedDB) et politiques de sécurité RLS. | [Consulter `docs/DATABASE.md`](docs/DATABASE.md) |
-| 🔌 **Spécification API & STOMP** | Spécification détaillée des endpoints REST (Auth, Profile, Wallet, Transactions, Analytics), WebSockets STOMP et RFC 7807. | [Consulter `docs/API_SPECIFICATION.md`](docs/API_SPECIFICATION.md) |
-| 👨‍💻 **Guide du Développeur** | Règles d'or "Zéro Mock en Nominal", conventions de code, gestion du Dinar Tunisien (TND à 3 décimales) et recettes d'extension. | [Consulter `docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md) |
-| 🧪 **Stratégie de Test** | Matrice de tests aux limites (offline -> online, double dépense, millimes, soldes nuls) et checklist "Go / No-Go" pré-production. | [Consulter `docs/TESTING_STRATEGY.md`](docs/TESTING_STRATEGY.md) |
-
----
-
-## ✨ Fonctionnalités Majeures
-
-* **📱 Architecture Mobile & Offline-First Réelle :** Saisie instantanée de dépenses même en zone blanche (avion, sous-sol, sans 4G). Les transactions sont stockées dans IndexedDB et automatiquement réconciliées avec le Cloud dès le retour du réseau.
-* **⚡ Zéro Cold Start ($0/mois) :** Intégration native avec **Supabase Cloud** (PostgreSQL managé) assurant une disponibilité 24/7 sans aucune seconde de réveil ou de mise en veille.
-* **🇹🇳 Support Natif du Dinar Tunisien (TND) :** Gestion monétaire stricte à 3 décimales (millimes, ex: `15.450 DT` ou `د.ت`) avec moteur de formatage universel.
-* **🌍 Internationalisation Trilingue (i18n) :** Bascule instantanée entre le Français (`fr`), l'Anglais (`en`) et l'Arabe (`ar`).
-* **💎 Design "Ultra Dark Luxury" :** Interface immersive avec flous d'arrière-plan (*glassmorphism*), contrastes soignés, transitions à 60 FPS et typographie financière d'élite.
-* **🔄 Synchronisation Temps Réel STOMP & WebSockets :** Notifications push instantanées lors des virements P2P et actualisation du solde sans rechargement de page.
-
----
-
-## ⚡ Démarrage Rapide
-
-### Option A : Lancement Automatisé (Windows)
-```cmd
-# Lance MySQL, le backend Spring Boot (port 8081) et le frontend Vite (port 5173)
-start.bat
-
-# Arrête l'ensemble des processus proprement
-stop.bat
-```
-
-### Option B : Lancement Manuel du Frontend (Mode Serverless / Offline-First)
 ```bash
 cd smart-wallet-ui
-npm install
+npm ci
 npm run dev
 ```
-L'application est immédiatement accessible sur `http://localhost:5173`.  
-Pour la connecter à votre base Cloud gratuite, renseignez simplement vos clés Supabase dans `smart-wallet-ui/.env` (voir [Guide de Déploiement](docs/DEPLOYMENT.md)).
 
----
+**Demo:** open <http://localhost:5173/dashboard?demo=true>, or click the demo button on the home or login page. It loads sample data stored only in your browser.
 
-## 📲 Installation Mobile (PWA)
+**Offline Simulator:** toggle it from the command palette (`Ctrl+K` / `⌘K`), the Sync Center drawer or Settings. It switches the app's sync status to offline and pauses the sync engine. It does not block network requests, so to watch a new expense being queued, sign in to a local or cloud account and go offline in your browser's DevTools. Demo entries are never queued.
 
-* **Sur iOS (Safari) :** Ouvrez l'URL de votre application > Touchez le bouton de partage > Touchez **"Sur l'écran d'accueil"**.
-* **Sur Android (Chrome) :** Ouvrez l'URL > Touchez les 3 points verticaux > Touchez **"Installer l'application"**.
+## Architecture
 
-SmartWallet fonctionne alors comme une application native autonome avec persistance locale intégrale.
+```mermaid
+flowchart LR
+    subgraph Browser["Browser: React 19 PWA"]
+        UI["UI and contexts"]
+        SVC["Services"]
+        DB[("Dexie IndexedDB<br/>ledger + outbox")]
+        SYNC["syncEngine<br/>(outbox worker)"]
+        UI --> SVC
+        SVC --> DB
+        DB --> SYNC
+    end
 
----
+    subgraph Supabase["Supabase"]
+        RPC["Atomic ledger RPCs<br/>(SECURITY DEFINER)"]
+        PG[("Postgres with RLS")]
+        RPC --> PG
+    end
 
-## 🛡 Sécurité & Isolation des Données
+    subgraph Spring["Optional: Spring Boot 4 (Java 21)"]
+        API["REST API + JWT"]
+        WS["STOMP / SockJS"]
+        SQL[("MySQL")]
+        API --> SQL
+        API --> WS
+    end
 
-* **Authentification JWT :** Tokens signés HMAC-SHA256 validés à chaque requête HTTP et trame WebSocket STOMP.
-* **Row Level Security (RLS) :** Sécurisation cryptographique au niveau du moteur de base de données PostgreSQL. Aucun utilisateur ne peut accéder ou altérer les données financières d'un tiers.
-* **Idempotence de Synchronisation :** Chaque transaction est étiquetée avec un `clientUuid` unique éliminant tout risque de double débit lors des rejeux réseau.
+    SVC -->|"online writes"| RPC
+    SYNC -->|"queued writes"| RPC
+    SVC -->|"without a Supabase session"| API
+    WS -->|"wallet updates"| UI
+```
 
----
+The app runs in one of several modes: **demo** and **local account** (IndexedDB only), **Supabase cloud**, or the **Spring Boot API**.
 
-## 📄 Licence & Droits
-Ce projet est sous licence MIT — voir le fichier [LICENSE](LICENSE) pour plus de détails.  
-© 2026 SmartWallet Ecosystem. Tous droits réservés.
+## Key engineering highlights
+
+**Millime-exact money.** [`src/lib/money.ts`](smart-wallet-ui/src/lib/money.ts) adds and subtracts in integer minor units, so floating-point drift such as `0.1 + 0.2` does not reach stored balances or analytics. It also parses localised input, including Arabic digits. The databases use fixed-point types (`NUMERIC(15,3)`, `BigDecimal`).
+
+**Offline outbox with idempotent replay.** Each queued write carries a `clientUuid`. The [sync engine](smart-wallet-ui/src/services/syncEngine.ts) sends it in order, keeps each account's queue separate on shared devices, and stops after five failed attempts until you retry or discard it. P2P transfers are deliberately never queued: they need the server.
+
+**Ordered pessimistic locks.** [`WalletService`](smart-wallet-api/src/main/java/com/smartwallet/service/WalletService.java) locks both wallets of a transfer in ascending ID order, so two opposite transfers cannot deadlock each other.
+
+**Postgres RLS and ledger RPCs.** In [`supabase_schema.sql`](supabase_schema.sql), clients can read only their own wallets and transactions and cannot update a balance or write a ledger row directly. `record_transaction_rpc`, `transfer_funds_rpc` and `undo_transaction_rpc` run as `SECURITY DEFINER` functions that lock, update and record in one database transaction.
+
+**Trilingual with RTL.** French, English and Arabic, with `dir="rtl"` applied to the document for Arabic.
+
+**Command palette and Sync Center.** `Ctrl+K` / `⌘K` searches transactions and runs quick actions. The drawer lists pending and failed writes with retry and discard.
+
+## Quick start
+
+Requirements: Node.js 22.22.2+ (or 24.15+). The backend also needs JDK 21 and MySQL.
+
+**Frontend only:** the three commands above.
+
+**Supabase cloud sync:** run [`supabase_schema.sql`](supabase_schema.sql) in your project's SQL editor, then create `smart-wallet-ui/.env`:
+
+```dotenv
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-publishable-key
+```
+
+**Spring Boot backend:** it listens on port 8081, and the Vite dev server proxies `/api` and `/ws` to it. Set `DB_USERNAME`, `DB_PASSWORD` and `JWT_SECRET` (the built-in secret is public and for local use only).
+
+```bash
+cd smart-wallet-api
+./mvnw spring-boot:run
+```
+
+On Windows, `start.bat` launches MySQL, the API and the UI together, and `stop.bat` stops them.
+
+## Tests and CI
+
+```bash
+cd smart-wallet-ui
+npm run test     # Vitest, React Testing Library, fake-indexeddb
+npm run lint
+npm run build
+
+cd ../smart-wallet-api
+./mvnw test      # JUnit; JAVA_HOME must point to JDK 21
+```
+
+Frontend tests need no network or Supabase account. They cover money arithmetic and parsing, local authentication, offline operations, the sync queue, analytics, and the main interactive components. Backend tests cover wallet operations, analytics and WebSocket authentication; the full application-context test needs MySQL and runs only with `RUN_INTEGRATION_TESTS=true`.
+
+[GitHub Actions](.github/workflows/ci.yml) runs both suites, plus frontend lint and build, on pushes to `main` / `master` and on pull requests targeting them.
+
+## Documentation
+
+The detailed documents are written in French.
+
+| Document | Contents |
+| :--- | :--- |
+| [Architecture](docs/ARCHITECTURE.md) | System design, offline sync, conflict handling |
+| [Database](docs/DATABASE.md) | Relational model, Dexie schema, RLS |
+| [API specification](docs/API_SPECIFICATION.md) | REST and STOMP endpoints |
+| [Deployment](docs/DEPLOYMENT.md) | Local, Supabase, Docker, PWA installation |
+| [Developer guide](docs/DEVELOPER_GUIDE.md) | Conventions and extension recipes |
+| [Testing strategy](docs/TESTING_STRATEGY.md) | Edge-case matrix and release checklist |
+| [Archive](docs/archive/) | Past audit and fix reports |

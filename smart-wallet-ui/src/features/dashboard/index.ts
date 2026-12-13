@@ -14,4 +14,4 @@ export {
   type Contact,
 } from "./QuickTransfer";
 export { default as RecentActivity, type RecentActivityProps } from "./RecentActivity";
-export { default as UpgradeCard, type UpgradeCardProps } from "./UpgradeCard";
+export { default as BudgetHealthCard, type BudgetHealthCardProps } from "./BudgetHealthCard";

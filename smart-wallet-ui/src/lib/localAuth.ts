@@ -59,13 +59,82 @@ const writeAccounts = (accounts: LocalAccount[]) => {
   localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
 };
 
+const toHex = (bytes: Uint8Array): string =>
+  Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+
+const fromHex = (hex: string): Uint8Array => {
+  const len = Math.floor(hex.length / 2);
+  const out = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+};
+
+const constantTimeEqual = (a: string, b: string): boolean => {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+};
+
+const PBKDF2_ITERATIONS = 100_000;
+
+const derivePbkdf2Hex = async (password: string, salt: Uint8Array): Promise<string> => {
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  // Copy into a plain ArrayBuffer-backed Uint8Array to satisfy BufferSource strict typing in TS 6
+  const saltBuffer = new Uint8Array(salt.byteLength);
+  saltBuffer.set(salt);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: saltBuffer, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+    keyMaterial,
+    256
+  );
+  return toHex(new Uint8Array(bits));
+};
+
 const hashPassword = async (password: string): Promise<string> => {
   // crypto.subtle n'existe qu'en contexte sécurisé (https / localhost)
   if (typeof crypto !== 'undefined' && crypto.subtle) {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`vaultis:${password}`));
-    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const derivedHex = await derivePbkdf2Hex(password, salt);
+    return `pbkdf2:${toHex(salt)}:${derivedHex}`;
   }
   return `plain:${password}`;
+};
+
+const verifyPassword = async (password: string, storedHash: string): Promise<boolean> => {
+  if (!storedHash) return false;
+
+  if (storedHash.startsWith('pbkdf2:')) {
+    if (typeof crypto === 'undefined' || !crypto.subtle) return false;
+    const parts = storedHash.split(':');
+    if (parts.length !== 3) return false;
+    const [, saltHex, expectedHex] = parts;
+    if (!saltHex || !expectedHex) return false;
+    const derivedHex = await derivePbkdf2Hex(password, fromHex(saltHex));
+    return constantTimeEqual(derivedHex, expectedHex);
+  }
+
+  if (storedHash.startsWith('plain:')) {
+    return constantTimeEqual(storedHash, `plain:${password}`);
+  }
+
+  // Backward compatibility with legacy SHA-256 (`vaultis:<password>`) hashes (64-char hex)
+  if (/^[0-9a-f]{64}$/i.test(storedHash) && typeof crypto !== 'undefined' && crypto.subtle) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`vaultis:${password}`));
+    return constantTimeEqual(toHex(new Uint8Array(digest)), storedHash.toLowerCase());
+  }
+
+  return false;
 };
 
 const randomId = () =>
@@ -94,10 +163,12 @@ export const getLocalProfile = (account: LocalAccount): Profile => ({
 /** Solde local (IndexedDB) ; 0.000 DT tant qu'aucune opération n'a été enregistrée. */
 export const getLocalWallet = async (account: LocalAccount): Promise<Wallet> => {
   const stored = await db.wallet.get(account.accountNumber).catch(() => undefined);
+  const activeCurrency =
+    (typeof window !== 'undefined' ? localStorage.getItem('sw_currency') : null) || stored?.currency || 'TND';
   return {
     accountNumber: account.accountNumber,
     balance: stored?.balance ?? 0,
-    currency: stored?.currency ?? 'TND',
+    currency: activeCurrency,
   };
 };
 
@@ -129,8 +200,15 @@ export const registerLocalAccount = async (input: {
   };
 
   writeAccounts([...accounts, account]);
+  const activeCurrency = (typeof window !== 'undefined' ? localStorage.getItem('sw_currency') : null) || 'TND';
   await db.wallet
-    .put({ id: account.accountNumber, balance: 0, currency: 'TND', updatedAt: account.createdAt })
+    .put({
+      id: account.accountNumber,
+      ownerId: `local:${account.id}`,
+      balance: 0,
+      currency: activeCurrency,
+      updatedAt: account.createdAt,
+    })
     .catch((e) => console.warn('Initialisation du portefeuille local impossible :', e));
 
   return account;
@@ -141,7 +219,7 @@ export const authenticateLocalAccount = async (identifier: string, password: str
   const id = identifier.trim().toLowerCase();
   const account = readAccounts().find((a) => a.username.toLowerCase() === id || a.email === id);
   if (!account) return null;
-  return account.passwordHash === (await hashPassword(password)) ? account : null;
+  return (await verifyPassword(password, account.passwordHash)) ? account : null;
 };
 
 const updateLocalAccount = (id: string, patch: Partial<Pick<LocalAccount, 'email' | 'fullName'>>) => {

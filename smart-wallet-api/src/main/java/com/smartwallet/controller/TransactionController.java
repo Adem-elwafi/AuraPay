@@ -14,11 +14,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @RestController
@@ -101,7 +101,8 @@ public class TransactionController {
                     authentication.getName(),
                     expenseRequest.amount(),
                     expenseRequest.category(),
-                    expenseRequest.description()
+                    expenseRequest.description(),
+                    expenseRequest.timestamp()
             );
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (InsufficientBalanceException | IllegalArgumentException e) {
@@ -123,7 +124,9 @@ public class TransactionController {
         try {
             TransactionResponse response = walletService.deposit(
                     authentication.getName(),
-                    depositRequest.amount()
+                    depositRequest.amount(),
+                    depositRequest.description(),
+                    depositRequest.timestamp()
             );
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (IllegalArgumentException e) {
@@ -135,6 +138,30 @@ public class TransactionController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ErrorResponse("Deposit failed: " + e.getMessage()));
         }
+    }
+
+    /**
+     * Annule / Supprime une transaction et recalcule le solde
+     */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteTransaction(Authentication authentication, @PathVariable Long id) {
+        try {
+            walletService.undoTransaction(authentication.getName(), id);
+            return ResponseEntity.ok(Map.of("message", "Transaction annulée avec succès", "id", id));
+        } catch (InsufficientBalanceException | IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(new ErrorResponse(e.getMessage()));
+        } catch (UsernameNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ErrorResponse("User not found: " + e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ErrorResponse("Failed to undo transaction: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{id}/undo")
+    public ResponseEntity<?> undoTransactionPost(Authentication authentication, @PathVariable Long id) {
+        return deleteTransaction(authentication, id);
     }
 
     /**

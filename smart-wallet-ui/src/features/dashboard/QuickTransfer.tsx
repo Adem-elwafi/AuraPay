@@ -3,13 +3,14 @@ import {
   AlertCircle,
   ArrowLeftRight,
   AtSign,
+  Calendar,
   CheckCircle2,
   CircleDollarSign,
   CloudOff,
   FileText,
   ReceiptText,
   Send,
-  Sparkles,
+  Snowflake,
 } from "lucide-react";
 import axios from "axios";
 import { getApiErrorMessage } from "../../api/axiosConfig";
@@ -18,9 +19,12 @@ import Button from "../../components/ui/Button";
 import TextField from "../../components/ui/TextField";
 import { Avatar, Segmented, type SegmentOption } from "../../components/ui/primitives";
 import { formatMoney } from "../../lib/format";
+import { getCurrencyDecimals, hasValidPrecision, parseLocalizedAmount } from "../../lib/money";
+import { useTr } from "../../components/useTr";
 import { cn } from "../../lib/cn";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
+import { DEFAULT_CATEGORIES, usePreferences } from "../../context/PreferencesContext";
 import { createDeposit, createExpense, initiateTransfer } from "../../services/transaction.service";
 import { syncEngine } from "../../services/syncEngine";
 import type { TransactionCategory, TransactionResponse } from "../../api/types";
@@ -39,64 +43,76 @@ export interface QuickTransferProps {
   standalone?: boolean;
 }
 
-const MODES: SegmentOption<"p2p" | "expense" | "deposit">[] = [
-  { value: "p2p", label: "Transfert P2P", icon: ArrowLeftRight },
-  { value: "expense", label: "Dépense", icon: ReceiptText },
-  { value: "deposit", label: "Dépôt", icon: CircleDollarSign },
-];
+type Mode = "p2p" | "expense" | "deposit";
 
 const PRESETS = [5, 10, 20, 50];
 
-const EXPENSE_CATEGORIES: { value: TransactionCategory; label: string }[] = [
-  { value: "ALIMENTATION", label: "Alimentation & Restauration" },
-  { value: "TRANSPORT", label: "Transport & Mobilité" },
-  { value: "LOISIRS", label: "Loisirs & Style de vie" },
-  { value: "SHOPPING", label: "Shopping" },
-  { value: "REVENUS", label: "Revenus" },
-  { value: "AUTRE", label: "Autre" },
-];
-
-const DEFAULT_CONTACTS: Contact[] = [
-  { id: "c1", name: "Sophie Laurent", walletId: "SW-1 2266 5841 3" },
-  { id: "c2", name: "Marcus Chen", walletId: "SW-9 4071 6891 9" },
-  { id: "c3", name: "Lina Amri", walletId: "SW-4 5512 0098 2" },
-];
-
-/** Parses "1 234,50" or "1234.5" → 1234.5 */
-const parseAmount = (s: string | number): number =>
-  Number(String(s).replace(/\s/g, "").replace(",", ".")) || 0;
+/** YYYY-MM-DD in the user's own time zone */
+const toLocalDay = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export default function QuickTransfer({
   balance: propBalance,
-  contacts = DEFAULT_CONTACTS,
+  contacts = [],
   onTransferSuccess,
   initialMode = "p2p",
   standalone = false,
 }: QuickTransferProps) {
   const { wallet, refreshUserData } = useAuth();
-  const { t, isRtl } = useLanguage();
+  const { t, language, isRtl } = useLanguage();
+  const tr = useTr();
+  const { discreetMode, currency, categories, cardFrozen, toggleCardFrozen } = usePreferences();
+  const money = (value: number) => (discreetMode ? "••••" : formatMoney(value, currency));
   const currentBalance = propBalance !== undefined ? propBalance : wallet?.balance ?? 0;
+  const symbol = currency === "TND" ? (isRtl ? "د.ت" : "DT") : currency === "EUR" ? "€" : "$";
+  const amountPlaceholder = getCurrencyDecimals(currency) === 3 ? "0.000" : "0.00";
 
-  const [mode, setMode] = useState<"p2p" | "expense" | "deposit">(initialMode);
+  const modeOptions: SegmentOption<Mode>[] = [
+    { value: "p2p", label: t("mode_p2p"), icon: ArrowLeftRight },
+    { value: "expense", label: t("mode_expense"), icon: ReceiptText },
+    { value: "deposit", label: t("mode_deposit"), icon: CircleDollarSign },
+  ];
+
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [recipient, setRecipient] = useState("");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
-  const [category, setCategory] = useState<TransactionCategory>("ALIMENTATION");
+  const [category, setCategory] = useState<string>("ALIMENTATION");
+  const [selectedDate, setSelectedDate] = useState(() => toLocalDay(new Date()));
   const [status, setStatus] = useState<"idle" | "sending" | "done" | "queued" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
 
-  const value = parseAmount(amount);
+  // Follow the parent when it asks for another mode (adjusted during render, not in an effect)
+  const [prevInitialMode, setPrevInitialMode] = useState(initialMode);
+  if (initialMode !== prevInitialMode) {
+    setPrevInitialMode(initialMode);
+    setMode(initialMode);
+    setStatus("idle");
+    setErrorMessage("");
+  }
+
+  const selectable = categories.filter((c) => c.enabled && c.id !== "REVENUS");
+  const enabledCategories = selectable.length > 0 ? selectable : DEFAULT_CATEGORIES;
+  const activeCategory = (
+    enabledCategories.some((c) => c.id === category) ? category : enabledCategories[0]?.id ?? "AUTRE"
+  ) as TransactionCategory;
+
+  const value = parseLocalizedAmount(amount);
   const remaining = mode === "deposit" ? currentBalance + value : currentBalance - value;
   // Les dépenses en espèces ne sont pas bloquées même avec solde virtuel à 0
   const overBalance = mode === "p2p" && value > currentBalance;
   const needsRecipient = mode === "p2p";
+  const isFrozen = cardFrozen && mode === "expense";
+  const invalidAmount = amount.trim() !== "" && !hasValidPrecision(value, currency);
+  const shortRecipient = needsRecipient && recipient.trim().length > 0 && recipient.trim().length < 4;
   const canSubmit =
-    value > 0 &&
+    !isFrozen &&
+    hasValidPrecision(value, currency) &&
     !overBalance &&
     (!needsRecipient || recipient.trim().length >= 4) &&
     status !== "sending";
 
-  const handleModeChange = (nextMode: "p2p" | "expense" | "deposit") => {
+  const handleModeChange = (nextMode: Mode) => {
     setMode(nextMode);
     setStatus("idle");
     setErrorMessage("");
@@ -110,22 +126,31 @@ export default function QuickTransfer({
     setErrorMessage("");
 
     try {
+      const now = new Date();
+      const timePart = now.toTimeString().split(" ")[0];
+      const parsed = new Date(`${selectedDate}T${timePart}`);
+      const customTimestamp = isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
+
       let tx: TransactionResponse;
       if (mode === "p2p") {
         tx = await initiateTransfer({
           recipientAccountNumber: recipient.trim(),
           amount: value,
-          description: description.trim() || "Virement P2P instantané",
+          description: description.trim() || tr("qt_default_p2p", { fr: "Virement P2P instantané", ar: "تحويل فوري", en: "Instant P2P transfer" }),
+          timestamp: customTimestamp,
         });
       } else if (mode === "expense") {
         tx = await createExpense({
           amount: value,
-          category,
-          description: description.trim() || "Dépense personnelle",
+          category: activeCategory,
+          description: description.trim() || tr("qt_default_expense", { fr: "Dépense personnelle", ar: "مصروف شخصي", en: "Personal expense" }),
+          timestamp: customTimestamp,
         });
       } else {
         tx = await createDeposit({
           amount: value,
+          description: description.trim() || tr("qt_default_deposit", { fr: "Dépôt d'argent (Top-up)", ar: "إيداع أموال", en: "Money deposit (top-up)" }),
+          timestamp: customTimestamp,
         });
       }
 
@@ -151,8 +176,12 @@ export default function QuickTransfer({
         setStatus("error");
         setErrorMessage(
           isNetworkError
-            ? "Connexion indisponible : un virement P2P nécessite une connexion au serveur. Réessayez une fois en ligne."
-            : getApiErrorMessage(err, "Une erreur est survenue lors de l'opération")
+            ? tr("qt_p2p_offline", {
+                fr: "Connexion indisponible : un virement P2P nécessite une connexion au serveur. Réessayez une fois en ligne.",
+                ar: "لا يوجد اتصال: التحويل يتطلب الاتصال بالخادم. أعد المحاولة عند عودة الشبكة.",
+                en: "No connection: a P2P transfer needs the server. Try again once you are online.",
+              })
+            : getApiErrorMessage(err, tr("qt_generic_error", { fr: "Une erreur est survenue lors de l'opération", ar: "حدث خطأ أثناء العملية", en: "Something went wrong with this operation" }))
         );
         return;
       }
@@ -161,8 +190,12 @@ export default function QuickTransfer({
         const localTx = await syncEngine.enqueueTransaction({
           amount: value,
           type: mode === "deposit" ? "CREDIT" : "DEBIT",
-          category: mode === "expense" ? category : "REVENUS",
-          description: description.trim() || (mode === "deposit" ? "Dépôt d'argent (Hors-ligne)" : "Dépense personnelle (Hors-ligne)"),
+          category: mode === "expense" ? activeCategory : "REVENUS",
+          description:
+            description.trim() ||
+            (mode === "deposit"
+              ? tr("qt_default_deposit_offline", { fr: "Dépôt d'argent (Hors-ligne)", ar: "إيداع أموال (دون اتصال)", en: "Money deposit (offline)" })
+              : tr("qt_default_expense_offline", { fr: "Dépense personnelle (Hors-ligne)", ar: "مصروف شخصي (دون اتصال)", en: "Personal expense (offline)" })),
           senderAccountNumber: mode === "deposit" ? null : wallet?.accountNumber,
           recipientAccountNumber: mode === "deposit" ? wallet?.accountNumber : null,
         });
@@ -189,85 +222,106 @@ export default function QuickTransfer({
       } catch (offlineErr) {
         console.error("Local storage error:", offlineErr);
         setStatus("error");
-        setErrorMessage("Connexion indisponible et enregistrement local impossible. Réessayez plus tard.");
+        setErrorMessage(
+          tr("qt_local_failed", {
+            fr: "Connexion indisponible et enregistrement local impossible. Réessayez plus tard.",
+            ar: "لا يوجد اتصال وتعذر الحفظ محلياً. أعد المحاولة لاحقاً.",
+            en: "No connection and the local save failed. Try again later.",
+          })
+        );
       }
     }
   };
 
   const body = (
     <>
-      {!standalone && <CardHeader title="Transfert rapide" icon={ArrowLeftRight} />}
+      {!standalone && <CardHeader title={t("quick_transfer_title")} icon={ArrowLeftRight} />}
       <Segmented
-        options={MODES}
+        options={modeOptions}
         value={mode}
         onChange={handleModeChange}
-        label="Type d'opération"
+        label={tr("qt_mode_label", { fr: "Type d'opération", ar: "نوع العملية", en: "Operation type" })}
         className={standalone ? "mb-4" : "mt-3.5"}
       />
 
-      <div className="mt-3.5 flex items-start justify-between gap-3">
-        <div>
-          <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--accent)]">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden />
-            {mode === "deposit" ? "Recharge instantanée" : mode === "expense" ? "Dépense Elite" : "Virement premium"}
-          </p>
-          <p className="mt-1 text-[13px] leading-snug text-[var(--muted)]">
-            {mode === "deposit"
-              ? "Alimentez instantanément votre portefeuille SmartWallet."
-              : mode === "expense"
-              ? "Enregistrez une dépense catégorisée en quelques secondes."
-              : "Envoyez des fonds en temps réel à un autre compte SmartWallet."}
-          </p>
-        </div>
-        <div className="shrink-0 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2 text-center">
-          <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">{t('balance_label')}</p>
-          <p className="tabular text-[13px] font-bold text-[var(--accent-text)]">{formatMoney(currentBalance)}</p>
+      <div className="mt-3.5 flex items-center justify-between gap-3">
+        <p className="text-[13px] leading-snug text-[var(--muted)]">
+          {mode === "deposit" ? t("deposit_subtitle") : mode === "expense" ? t("expense_subtitle") : t("p2p_subtitle")}
+        </p>
+        <div className="shrink-0 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3 py-1.5 text-end">
+          <p className="text-[10px] font-medium text-[var(--muted)]">{t('balance_label')}</p>
+          <p className="tabular text-[13px] font-semibold text-[var(--text)]">{money(currentBalance)}</p>
         </div>
       </div>
 
       <form onSubmit={submit} className="mt-4 space-y-3" noValidate>
+        {isFrozen && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-xs text-[var(--text)]"
+          >
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              <Snowflake className="h-4 w-4 shrink-0 text-sky-500" aria-hidden />
+              {t("card_frozen_notice")}
+            </span>
+            <Button type="button" size="sm" variant="outline" onClick={toggleCardFrozen}>
+              {t("unfreeze_card")}
+            </Button>
+          </div>
+        )}
+
         {needsRecipient && (
           <>
-            <div>
-              <p className="eyebrow mb-1.5 !text-[10px] text-[var(--muted)]">{t('recent_contacts')}</p>
-              <div className="flex items-center gap-2 overflow-x-auto pb-0.5" aria-label="Contacts récents">
-                {contacts.map((c) => {
-                  const active = recipient === c.walletId;
-                  const initials = c.name.split(" ")[0];
-                  const label = c.name.includes("Contact") ? "Contact" : initials;
-                  return (
-                    <button
-                      type="button"
-                      key={c.id}
-                      onClick={() => setRecipient(c.walletId)}
-                      title={`${c.name} (${c.walletId})`}
-                      aria-label={`Choisir ${c.name}`}
-                      aria-pressed={active}
-                      className={cn(
-                        "flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface-2)] p-1 pr-3 text-left transition cursor-pointer shrink-0 shadow-2xs",
-                        active
-                          ? "ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--surface)] bg-[var(--accent-soft)] border-[var(--accent)]"
-                          : "opacity-85 hover:opacity-100 hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)]"
-                      )}
-                    >
-                      <Avatar name={initials} size={26} />
-                      <span className="truncate text-xs font-semibold text-[var(--text)] max-w-[85px]">{label}</span>
-                    </button>
-                  );
-                })}
+            {contacts.length > 0 && (
+              <div>
+                <p className="eyebrow mb-1.5 !text-[10px] text-[var(--muted)]">{t('recent_contacts')}</p>
+                <div className="flex items-center gap-2 overflow-x-auto py-1.5 px-1 -mx-1" aria-label={t("recent_contacts")}>
+                  {contacts.map((c) => {
+                    const active = recipient === c.walletId;
+                    const displayLabel = c.name.startsWith("SW-") ? c.name : c.name.split(" ")[0];
+                    return (
+                      <button
+                        type="button"
+                        key={c.id}
+                        onClick={() => setRecipient(c.walletId)}
+                        title={`${c.name} (${c.walletId})`}
+                        aria-label={`${tr("qt_choose", { fr: "Choisir", ar: "اختيار", en: "Choose" })} ${c.name}`}
+                        aria-pressed={active}
+                        className={cn(
+                          "flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface-2)] p-1 pe-3 text-start transition cursor-pointer shrink-0 shadow-2xs",
+                          active
+                            ? "ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--surface)] bg-[var(--accent-soft)] border-[var(--accent)]"
+                            : "opacity-85 hover:opacity-100 hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)]"
+                        )}
+                      >
+                        <Avatar name={c.name} size={26} />
+                        <span className="truncate text-xs font-semibold text-[var(--text)] max-w-[95px]">{displayLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
 
             <TextField
               icon={AtSign}
               placeholder={t('recipient_placeholder')}
-              aria-label="Identifiant destinataire"
+              aria-label={tr("qt_recipient_label", { fr: "Identifiant destinataire", ar: "معرّف المستلم", en: "Recipient identifier" })}
               value={recipient}
               onChange={(e) => {
                 setRecipient(e.target.value);
                 if (status === "error") setStatus("idle");
               }}
             />
+            {shortRecipient && (
+              <p className="text-[12px] text-[var(--negative)]" aria-live="polite">
+                {tr("qt_recipient_short", {
+                  fr: "L'identifiant du destinataire doit contenir au moins 4 caractères.",
+                  ar: "يجب أن يحتوي معرّف المستلم على 4 أحرف على الأقل.",
+                  en: "The recipient identifier needs at least 4 characters.",
+                })}
+              </p>
+            )}
           </>
         )}
 
@@ -278,13 +332,13 @@ export default function QuickTransfer({
             </label>
             <select
               id="qt-category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value as TransactionCategory)}
-              className="w-full rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] px-4 py-3 text-sm text-[var(--text)] outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] cursor-pointer shadow-xs"
+              value={activeCategory}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-4 py-2.5 text-sm text-[var(--text)] outline-none transition focus:border-[var(--accent)] cursor-pointer"
             >
-              {EXPENSE_CATEGORIES.map((cat) => (
-                <option key={cat.value} value={cat.value} className="bg-[var(--surface)] text-[var(--text)]">
-                  {cat.label}
+              {enabledCategories.map((c) => (
+                <option key={c.id} value={c.id} className="bg-[var(--surface)] text-[var(--text)]">
+                  {language === "ar" ? c.nameAr : language === "en" ? c.nameEn : c.nameFr}
                 </option>
               ))}
             </select>
@@ -294,8 +348,8 @@ export default function QuickTransfer({
         {/* Amount Input Card */}
         <div
           className={cn(
-            "rounded-3xl border bg-[var(--surface-2)] px-5 pb-4 pt-5 transition focus-within:shadow-[0_0_0_4px_var(--accent-15)] focus-within:bg-[var(--surface)]",
-            overBalance
+            "rounded-xl border bg-[var(--surface-2)] px-4 pb-3.5 pt-4 transition focus-within:bg-[var(--surface)]",
+            overBalance || invalidAmount
               ? "border-rose-400"
               : "border-[var(--line)] focus-within:border-[var(--accent)]"
           )}
@@ -307,16 +361,16 @@ export default function QuickTransfer({
             <input
               id="qt-amount"
               inputMode="decimal"
-              placeholder="0.000"
+              placeholder={amountPlaceholder}
               value={amount}
               onChange={(e) => {
-                setAmount(e.target.value.replace(/[^\d.,\s]/g, ""));
+                setAmount(e.target.value.replace(/[^\d٠-٩۰-۹٫٬.,\s]/g, ""));
                 if (status === "error") setStatus("idle");
               }}
               style={{ width: `${Math.max(4, amount.length || 4) + 0.5}ch` }}
               className="tabular max-w-full min-w-0 bg-transparent text-center text-4xl sm:text-5xl font-semibold tracking-tight text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
             />
-            <span className="text-2xl font-semibold text-[var(--muted)]">{isRtl ? "د.ت" : "DT"}</span>
+            <span className="text-2xl font-semibold text-[var(--muted)]">{symbol}</span>
           </div>
 
           <div className="mt-4 grid grid-cols-4 gap-2">
@@ -328,19 +382,41 @@ export default function QuickTransfer({
                   setAmount(String(p));
                   if (status === "error") setStatus("idle");
                 }}
-                className="tabular min-h-[44px] rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] px-2 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--accent)] hover:text-[var(--accent-text)] hover:bg-[var(--accent-soft)] active:scale-95 cursor-pointer shadow-2xs"
+                className="tabular min-h-[40px] rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)] active:scale-95 cursor-pointer"
               >
-                {p} {isRtl ? "د.ت" : "DT"}
+                {p} {symbol}
               </button>
             ))}
           </div>
+        </div>
+
+        {invalidAmount && (
+          <p className="text-[12px] text-[var(--negative)]" role="alert">
+            {t("invalid_amount_error")}
+          </p>
+        )}
+
+        {/* Date de l'opération */}
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="qt-date" className="text-xs font-medium text-[var(--muted)] flex items-center gap-1.5">
+            <Calendar className="h-3.5 w-3.5 text-[var(--muted)]" />
+            <span>{tr("qt_date", { fr: "Date de l'opération", ar: "تاريخ العملية", en: "Operation date" })}</span>
+          </label>
+          <input
+            id="qt-date"
+            type="date"
+            value={selectedDate}
+            max={toLocalDay(new Date())}
+            onChange={(e) => setSelectedDate(e.target.value)}
+            className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-4 py-2.5 text-sm text-[var(--text)] outline-none transition focus:border-[var(--accent)] focus:bg-[var(--surface)] cursor-pointer"
+          />
         </div>
 
         {/* Optional Description */}
         <TextField
           icon={FileText}
           placeholder={t('description_placeholder')}
-          aria-label="Motif ou description"
+          aria-label={t("description_placeholder")}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
         />
@@ -353,8 +429,8 @@ export default function QuickTransfer({
           aria-live="polite"
         >
           {overBalance
-            ? `${t('overbalance_warning')} (${formatMoney(currentBalance)}).`
-            : `${t('estimated_balance')} ${formatMoney(remaining)}`}
+            ? `${t('overbalance_warning')} (${money(currentBalance)}).`
+            : `${t('estimated_balance')} ${money(remaining)}`}
         </p>
 
         {status === "error" && errorMessage && (
@@ -372,7 +448,12 @@ export default function QuickTransfer({
             role="status"
             className="flex h-12 items-center justify-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 text-center text-sm font-semibold text-amber-400"
           >
-            <CloudOff className="h-4 w-4 shrink-0" /> Enregistré hors-ligne · en attente de synchronisation
+            <CloudOff className="h-4 w-4 shrink-0" />{" "}
+            {tr("qt_queued", {
+              fr: "Enregistré hors-ligne · en attente de synchronisation",
+              ar: "تم الحفظ دون اتصال · في انتظار المزامنة",
+              en: "Saved offline · waiting to sync",
+            })}
           </div>
         ) : status === "done" ? (
           <div
@@ -387,7 +468,7 @@ export default function QuickTransfer({
             size="lg"
             block
             loading={status === "sending"}
-            className="shadow-[0_0_24px_rgba(16,185,129,0.45)] hover:shadow-[0_0_35px_rgba(16,185,129,0.65)]"
+            disabled={!canSubmit}
           >
             {status === "sending"
               ? t('processing')
@@ -396,7 +477,7 @@ export default function QuickTransfer({
               : mode === "expense"
               ? t('confirm_expense')
               : t('confirm_transfer')}
-            {status !== "sending" && <Send className="h-4 w-4" />}
+            {status !== "sending" && <Send className="h-4 w-4 rtl:-scale-x-100" />}
           </Button>
         )}
       </form>

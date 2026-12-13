@@ -1,10 +1,12 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { liveQuery } from "dexie";
 import {
   LayoutDashboard,
   CreditCard,
   History,
   BarChart3,
+  ChevronRight,
   Settings,
   User as UserIcon,
   LogOut,
@@ -23,10 +25,15 @@ import { formatMoney } from "../../lib/format";
 import type { Language } from "../../lib/i18n";
 import { cn } from "../../lib/cn";
 import SyncStatusBadge from "../SyncStatusBadge";
+import { openQuickAction, openSyncCenter } from "../appEvents";
+import { usePreferences } from "../../context/PreferencesContext";
+import { db, getCurrentOwnerId } from "../../lib/db";
 
 export interface SidebarProps {
-  /** Icon-only rail (user preference on lg+, forced on md; toggled from the top bar). */
+  /** Icon-only rail on md+; when false the sidebar expands as an overlay above the content. */
   collapsed: boolean;
+  onToggle: () => void;
+  onCollapse: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -52,29 +59,54 @@ const LANGUAGES: { value: Language; label: string }[] = [
   { value: "en", label: "EN" },
 ];
 
-export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }: SidebarProps) {
+export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, onCloseMobile }: SidebarProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, wallet, logout } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
+  const { currency, monthlyBudget, discreetMode } = usePreferences();
+  const asideRef = useRef<HTMLElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
 
-  // Budget and currency preferences (written by the settings page)
-  const [budgetLimit, setBudgetLimit] = useState<number>(() => {
-    const val = localStorage.getItem("sw_monthly_budget");
-    return val ? parseFloat(val) : 2000;
-  });
-  const [currency] = useState<string>(() => localStorage.getItem("sw_currency") || "TND");
-  const [discreetMode] = useState<boolean>(() => localStorage.getItem("sw_discreet_mode") === "true");
+  // Current month's debits: read from Dexie, overridden by the dashboard's figure when it publishes one
+  const [monthlySpent, setMonthlySpent] = useState(0);
 
   useEffect(() => {
-    const handleStorage = () => {
-      const b = localStorage.getItem("sw_monthly_budget");
-      if (b) setBudgetLimit(parseFloat(b));
+    let hadRows = false;
+    const subscription = liveQuery(async () => {
+      const now = new Date();
+      let rows = 0;
+      let spent = 0;
+      await db.transactions.where("ownerId").equals(getCurrentOwnerId()).each((tx) => {
+        rows += 1;
+        const date = new Date(tx.timestamp);
+        if (tx.type === "DEBIT" && date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()) {
+          spent += Number(tx.amount) || 0;
+        }
+      });
+      return { rows, spent };
+    }).subscribe({
+      next: ({ rows, spent }) => {
+        // An always-empty table (cloud / API sessions) must not overwrite the dashboard's figure
+        if (rows === 0 && !hadRows) return;
+        hadRows = true;
+        setMonthlySpent(spent);
+      },
+      error: (err) => console.warn("[Sidebar] monthly spending unavailable:", err),
+    });
+
+    const onStats = (e: Event) => {
+      const value = (e as CustomEvent<{ monthlySpent?: number }>).detail?.monthlySpent;
+      if (typeof value === "number" && Number.isFinite(value)) setMonthlySpent(value);
     };
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, []);
+    window.addEventListener("vaultis-stats-updated", onStats);
+
+    return () => {
+      subscription.unsubscribe();
+      window.removeEventListener("vaultis-stats-updated", onStats);
+    };
+  }, [user?.username]);
 
   // Mobile drawer: close on Escape and lock background scroll (same behaviour as BottomSheet)
   useEffect(() => {
@@ -91,6 +123,32 @@ export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }: Sideba
     };
   }, [mobileOpen, onCloseMobile]);
 
+  // Expanded overlay (md+): Escape or a press anywhere outside the island folds it back into the rail.
+  // The backdrop alone isn't enough: the top bar shares its z-index and is painted above it.
+  useEffect(() => {
+    if (collapsed) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCollapse();
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      // The backdrop handles its own click, so the press is consumed instead of reaching the content.
+      if (e.target === backdropRef.current) return;
+      if (asideRef.current && !asideRef.current.contains(e.target as Node)) onCollapse();
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [collapsed, onCollapse]);
+
+  // Any navigation (links elsewhere, back/forward, hash jumps) closes the overlay and the drawer.
+  useEffect(() => {
+    onCollapse();
+    onCloseMobile();
+  }, [location.pathname, location.hash, onCollapse, onCloseMobile]);
+
   const isLinkActive = (to: string, hash: string) => {
     if (hash) return location.pathname === "/dashboard" && location.hash === hash;
     if (to === "/dashboard") return location.pathname === "/dashboard" && !location.hash;
@@ -100,20 +158,20 @@ export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }: Sideba
   // The dashboard's hash effect handles scrolling to anchors; plain routes go back to the top.
   const handleNavClick = (hash: string) => {
     onCloseMobile();
+    onCollapse();
     if (!hash) window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // The quick-action sheet lives on the dashboard: go there first if needed.
   const handleQuickAddExpense = () => {
     onCloseMobile();
-    const open = () =>
-      window.dispatchEvent(new CustomEvent("open-quick-action", { detail: { mode: "expense" } }));
-    if (location.pathname === "/dashboard") {
-      open();
-    } else {
-      navigate("/dashboard");
-      window.setTimeout(open, 120);
-    }
+    onCollapse();
+    openQuickAction("expense", location.pathname, navigate);
+  };
+
+  const handleOpenSyncCenter = () => {
+    onCloseMobile();
+    onCollapse();
+    openSyncCenter();
   };
 
   const cycleLanguage = () => {
@@ -135,9 +193,8 @@ export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }: Sideba
 
   const displayName = user?.fullName || user?.username || "Membre";
 
-  // Mocked monthly spending until the analytics endpoint exposes it
-  const estimatedSpent = 640.5;
-  const budgetRatio = Math.min(100, Math.round((estimatedSpent / (budgetLimit || 2000)) * 100));
+  const budgetRatio = monthlyBudget > 0 ? Math.min(100, Math.round((monthlySpent / monthlyBudget) * 100)) : 0;
+  const money = (value: number) => (discreetMode ? "••••" : formatMoney(value, currency));
 
   const renderNavItem = ({ to, hash, label, icon: Icon }: NavEntry, rail: boolean) => {
     const active = isLinkActive(to, hash);
@@ -207,11 +264,11 @@ export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }: Sideba
               <span className="text-[10px] font-semibold text-[var(--muted)]">{currency}</span>
             </div>
             <p className="tabular mt-1.5 text-lg font-semibold tracking-tight text-[var(--text)]">
-              {discreetMode ? "••••" : formatMoney(wallet?.balance ?? 79.98, currency)}
+              {money(wallet?.balance ?? 0)}
             </p>
             <ProgressBar value={budgetRatio} label={t("monthly_limit")} className="mt-3" />
             <p className="tabular mt-1.5 truncate text-[10px] text-[var(--muted)]">
-              {formatMoney(estimatedSpent, currency)} {t("limit_spent_of")} {formatMoney(budgetLimit, currency)}
+              {money(monthlySpent)} {t("limit_spent_of")} {money(monthlyBudget)}
             </p>
           </div>
         )}
@@ -254,7 +311,14 @@ export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }: Sideba
         )}
       >
         <div className={cn("flex", rail && "justify-center")}>
-          <SyncStatusBadge compact={rail} />
+          <button
+            type="button"
+            onClick={handleOpenSyncCenter}
+            className={cn("cursor-pointer rounded-full", FOCUS)}
+            aria-haspopup="dialog"
+          >
+            <SyncStatusBadge compact={rail} interactive={false} />
+          </button>
         </div>
 
         <div className={cn("flex items-center gap-2", rail ? "flex-col" : "justify-between")}>
@@ -328,18 +392,52 @@ export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }: Sideba
 
   return (
     <>
-      {/* Desktop / tablet: detached island below the top bar (top bar: 1rem inset + 3.75rem pill, then a 0.75rem gap) */}
+      {/* Desktop / tablet: light click-away backdrop while the sidebar floats expanded above the content */}
+      <div
+        aria-hidden
+        ref={backdropRef}
+        onClick={onCollapse}
+        className={cn(
+          "fixed inset-0 z-[var(--z-header)] hidden bg-black/10 transition-opacity duration-300 md:block",
+          EASE,
+          collapsed ? "pointer-events-none opacity-0" : "opacity-100"
+        )}
+      />
+
+      {/* Desktop / tablet: detached island below the top bar (top bar: 1rem inset + 3.75rem pill, then a 0.75rem gap).
+          <main> only reserves the rail width, so expanding overlays the content instead of pushing it. */}
       <aside
+        ref={asideRef}
         aria-label="Navigation"
         className={cn(
-          "fixed bottom-4 start-4 top-[calc(env(safe-area-inset-top)+5.5rem)] z-[var(--z-header)] hidden overflow-hidden md:block",
-          "rounded-3xl border border-[var(--line)] bg-[var(--surface)]/90 shadow-[0_8px_32px_rgba(0,0,0,0.12)] backdrop-blur-xl",
-          "transition-[width] duration-300",
+          "fixed bottom-4 start-4 top-[calc(env(safe-area-inset-top)+5.5rem)] z-[var(--z-header)] hidden md:block",
+          "rounded-2xl border border-[var(--line)]",
+          "transition-[width,box-shadow,background-color] duration-300",
           EASE,
-          collapsed ? "w-[4.5rem]" : "w-60"
+          collapsed
+            ? "w-[4.5rem] bg-[var(--surface)] shadow-none"
+            : "w-60 bg-[var(--surface)]/95 backdrop-blur-xl shadow-2xl"
         )}
       >
-        {renderContent(collapsed, false)}
+        <div className="h-full overflow-hidden rounded-2xl">{renderContent(collapsed, false)}</div>
+
+        {/* Edge toggle: chevron badge centred on the outer border */}
+        <button
+          type="button"
+          onClick={onToggle}
+          className={cn(
+            "absolute -end-3.5 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] shadow-md transition-[color,border-color,scale] duration-200 hover:scale-110 hover:border-[var(--accent)] hover:text-[var(--text)] cursor-pointer",
+            FOCUS
+          )}
+          aria-label={collapsed ? t("nav_expand") : t("nav_collapse")}
+          aria-expanded={!collapsed}
+          title={collapsed ? t("nav_expand") : t("nav_collapse")}
+        >
+          <ChevronRight
+            className={cn("h-4 w-4 transition-transform duration-300 rtl:-scale-x-100", EASE, !collapsed && "rotate-180")}
+            aria-hidden
+          />
+        </button>
       </aside>
 
       {/* Mobile: off-canvas drawer, styled like BottomSheet (BottomNav stays the primary nav) */}

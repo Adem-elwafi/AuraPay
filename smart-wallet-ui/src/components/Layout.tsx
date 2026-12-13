@@ -1,71 +1,53 @@
-import { useCallback, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Navbar from "./Navbar";
 import Sidebar from "./layout/Sidebar";
 import BottomNav from "./layout/BottomNav";
 import AuraBackground from "./backgrounds/AuraBackground";
 import PwaInstallPrompt from "./PwaInstallPrompt";
+import CommandPalette from "./CommandPalette";
+import SyncCenterDrawer from "./SyncCenterDrawer";
 
 export interface LayoutProps {
   children: ReactNode;
 }
 
-// lg+ honours the user's collapse preference; md (tablet) always gets the icon rail.
-const WIDE_QUERY = "(min-width: 1024px)";
-const subscribeWide = (cb: () => void) => {
-  const mq = window.matchMedia(WIDE_QUERY);
-  mq.addEventListener("change", cb);
-  return () => mq.removeEventListener("change", cb);
-};
-const getWide = () => window.matchMedia(WIDE_QUERY).matches;
-
 export default function Layout({ children }: LayoutProps) {
-  // Par défaut : TOUJOURS FERMÉ (mode rail compact / collapsed = true)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
-    const saved = localStorage.getItem("sw_sidebar_collapsed");
-    // Si l'utilisateur n'a pas expressément choisi d'ouvrir, ou par défaut : toujours fermé (true)
-    return saved !== null ? saved === "true" : true;
-  });
+  // md+: the sidebar is an icon rail by default and expands as an overlay above the content.
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const isWide = useSyncExternalStore(subscribeWide, getWide, () => true);
-  const railMode = sidebarCollapsed || !isWide;
 
-  const toggleSidebarCollapse = () => {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      localStorage.setItem("sw_sidebar_collapsed", String(next));
-      return next;
-    });
-  };
-
+  const toggleSidebar = useCallback(() => setSidebarExpanded((prev) => !prev), []);
+  const collapseSidebar = useCallback(() => setSidebarExpanded(false), []);
   const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
 
-  // Sidebar width + its 1rem inset + 1.25rem gutter; read by <main> (md+).
-  const offsetStyle = { "--sw-sidebar-offset": railMode ? "6.75rem" : "17.25rem" } as CSSProperties;
+  const [syncOpen, setSyncOpen] = useState(false);
+  const closeSync = useCallback(() => setSyncOpen(false), []);
+  useEffect(() => {
+    const openSync = () => setSyncOpen(true);
+    window.addEventListener("open-sync-center", openSync);
+    return () => window.removeEventListener("open-sync-center", openSync);
+  }, []);
 
   return (
-    <div
-      className="relative min-h-screen bg-[var(--bg)] text-[var(--text)] selection:bg-[var(--accent-20)] selection:text-[var(--accent-light)]"
-      style={offsetStyle}
-    >
+    <div className="relative min-h-screen bg-[var(--bg)] text-[var(--text)] selection:bg-[var(--accent-20)] selection:text-[var(--accent-light)]">
       {/* Background Aura */}
       <AuraBackground variant="app" />
 
       {/* Floating sidebar island below the top bar (md+) and mobile drawer */}
       <Sidebar
-        collapsed={railMode}
+        collapsed={!sidebarExpanded}
+        onToggle={toggleSidebar}
+        onCollapse={collapseSidebar}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={closeMobileSidebar}
       />
 
       {/* Full-width floating top bar (its own island, detached from the sidebar) */}
-      <Navbar
-        onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-        sidebarCollapsed={railMode}
-        onToggleSidebar={toggleSidebarCollapse}
-      />
+      <Navbar onOpenMobileSidebar={() => setMobileSidebarOpen(true)} />
 
-      {/* Main content: offset by the sidebar on md+ (ps/pe only, so no breakpoint overrides the offset) */}
-      <main className="min-h-screen px-4 pb-24 pt-[calc(env(safe-area-inset-top)+4.75rem)] transition-[padding] duration-300 ease-[cubic-bezier(0.2,0.7,0.2,1)] motion-reduce:transition-none sm:px-6 sm:pt-[calc(env(safe-area-inset-top)+5.25rem)] md:pb-16 md:pe-6 md:ps-[var(--sw-sidebar-offset)] md:pt-[calc(env(safe-area-inset-top)+6.25rem)] lg:pe-8">
+      {/* Main content: fixed offset for the icon rail on md+ (rail 4.5rem + 1rem inset + 1.25rem gutter);
+          the expanded sidebar floats above it, so the content never moves. */}
+      <main className="min-h-screen px-4 pb-24 pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:px-6 sm:pt-[calc(env(safe-area-inset-top)+5.25rem)] md:pb-16 md:pe-6 md:ps-[6.75rem] md:pt-[calc(env(safe-area-inset-top)+6.25rem)] lg:pe-8">
         <div className="mx-auto max-w-7xl">
           {children}
         </div>
@@ -76,6 +58,10 @@ export default function Layout({ children }: LayoutProps) {
 
       {/* Discrete PWA Install Banner */}
       <PwaInstallPrompt />
+
+      {/* Overlays (the palette comes last so it stacks above the drawer) */}
+      <SyncCenterDrawer isOpen={syncOpen} onClose={closeSync} />
+      <CommandPalette />
     </div>
   );
 }

@@ -9,7 +9,9 @@ interface BeforeInstallPromptEvent extends Event {
 
 export default function PwaInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isIos, setIsIos] = useState(false);
+  const [isIos] = useState(
+    () => typeof window !== "undefined" && /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase())
+  );
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
@@ -28,12 +30,7 @@ export default function PwaInstallPrompt() {
       return;
     }
 
-    // Detect iOS
-    const ua = window.navigator.userAgent.toLowerCase();
-    const isIosDevice = /iphone|ipad|ipod/.test(ua);
-    setIsIos(isIosDevice);
-
-    if (isIosDevice) {
+    if (isIos) {
       // Delay showing prompt slightly on iOS
       const timer = setTimeout(() => setIsVisible(true), 3500);
       return () => clearTimeout(timer);
@@ -48,7 +45,7 @@ export default function PwaInstallPrompt() {
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
     return () => window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
-  }, []);
+  }, [isIos]);
 
   const handleDismiss = () => {
     setIsVisible(false);

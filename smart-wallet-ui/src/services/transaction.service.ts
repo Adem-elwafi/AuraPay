@@ -1,22 +1,76 @@
 import axiosInstance from '../api/axiosConfig';
-import type { DepositRequest, ExpenseRequest, TransactionCategory, TransactionResponse, TransactionType, TransferRequest } from '../api/types';
+import type {
+  DepositRequest,
+  ExpenseRequest,
+  TransactionCategory,
+  TransactionResponse,
+  TransactionType,
+  TransferRequest,
+} from '../api/types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { isLocalToken, findLocalAccountByToken } from '../lib/localAuth';
 import { db } from '../lib/db';
+import { DEMO_ACCOUNT_NUMBER, DEMO_OWNER_ID, seedDemoData } from '../lib/demoData';
+import { addMoney, getCurrencyDecimals, subMoney } from '../lib/money';
 import { syncEngine } from './syncEngine';
+
+const getActiveCurrency = (): string => {
+  if (typeof window !== 'undefined') {
+    return localStorage.getItem('sw_currency') || 'TND';
+  }
+  return 'TND';
+};
+
+const isMissingRpcError = (error: unknown, rpcName: string): boolean => {
+  if (!error || typeof error !== 'object') return false;
+  const errObj = error as { code?: string; message?: string };
+  return errObj.code === 'PGRST202' || String(errObj.message || '').includes(rpcName);
+};
+
+const makeClientUuid = () => `tx_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
 /**
  * Initiate a transfer between wallets
  */
 export const initiateTransfer = async (transferRequest: TransferRequest): Promise<TransactionResponse> => {
   const storedToken = localStorage.getItem('token');
-  const nowIso = new Date().toISOString();
-  const clientUuid = `tx_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  const nowIso = transferRequest.timestamp || new Date().toISOString();
+  const clientUuid = makeClientUuid();
 
   // 1. Supabase Cloud Session
   if (isSupabaseConfigured && supabase) {
-    const { data: { session } } = await supabase.auth.getSession();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     if (session?.user) {
+      const { data: rpcData, error: rpcError } = await supabase.rpc('transfer_funds_rpc', {
+        p_id: clientUuid,
+        p_recipient_account: transferRequest.recipientAccountNumber,
+        p_amount: transferRequest.amount,
+        p_description: transferRequest.description || 'Virement sortant',
+        p_timestamp: nowIso,
+      });
+
+      if (!rpcError) {
+        const row = (rpcData && typeof rpcData === 'object' ? rpcData : {}) as Record<string, unknown>;
+        return {
+          id: (row.id as string | number) || clientUuid,
+          amount: Number(row.amount ?? transferRequest.amount),
+          timestamp: String(row.timestamp || nowIso),
+          type: 'DEBIT',
+          category: 'AUTRE',
+          description: String(row.description || transferRequest.description || 'Virement sortant'),
+          senderAccountNumber: (row.sender_account_number as string | null) ?? null,
+          recipientAccountNumber:
+            (row.recipient_account_number as string | null) ?? transferRequest.recipientAccountNumber,
+        };
+      }
+
+      if (!isMissingRpcError(rpcError, 'transfer_funds_rpc')) {
+        throw new Error(rpcError.message || 'Échec du virement.');
+      }
+
+      // Safe PGRST202 fallback: DB trigger `tr_update_wallet_balance` updates wallet balances on INSERT
       let { data: senderWallet } = await supabase
         .from('wallets')
         .select('*')
@@ -29,8 +83,8 @@ export const initiateTransfer = async (transferRequest: TransferRequest): Promis
           .from('wallets')
           .insert({
             user_id: session.user.id,
-            balance: 1000.00,
-            currency: 'EUR',
+            balance: 1000.0,
+            currency: getActiveCurrency(),
             account_number: newAcc,
           })
           .select('*')
@@ -75,11 +129,10 @@ export const initiateTransfer = async (transferRequest: TransferRequest): Promis
         .select('*')
         .single();
 
-      if (txError) throw txError;
+      if (txError) throw new Error(txError.message || 'Échec du virement.');
 
-      // Recipient transaction
-      await supabase.from('transactions').insert({
-        id: `tx_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      const { error: creditError } = await supabase.from('transactions').insert({
+        id: makeClientUuid(),
         user_id: recipientWallet.user_id,
         amount: transferRequest.amount,
         type: 'CREDIT',
@@ -92,16 +145,7 @@ export const initiateTransfer = async (transferRequest: TransferRequest): Promis
         created_at: nowIso,
       });
 
-      // Update balances
-      await supabase
-        .from('wallets')
-        .update({ balance: senderBalance - transferRequest.amount, updated_at: nowIso })
-        .eq('user_id', session.user.id);
-
-      await supabase
-        .from('wallets')
-        .update({ balance: (Number(recipientWallet.balance) || 0) + transferRequest.amount, updated_at: nowIso })
-        .eq('user_id', recipientWallet.user_id);
+      if (creditError) throw new Error(creditError.message || 'Échec crédit destinataire.');
 
       return {
         id: txRow?.id || clientUuid,
@@ -120,25 +164,34 @@ export const initiateTransfer = async (transferRequest: TransferRequest): Promis
   if (isLocalToken(storedToken)) {
     const account = findLocalAccountByToken(storedToken);
     if (account) {
+      const ownerId = `local:${account.id}`;
       const stored = await db.wallet.get(account.accountNumber);
-      const current = stored?.balance || 0;
+      const currency = stored?.currency || getActiveCurrency();
+      const decimals = getCurrencyDecimals(currency);
+      const current = stored?.balance ?? 0;
       if (current < transferRequest.amount) {
         throw new Error('Solde local insuffisant pour effectuer ce virement.');
       }
+
+      const nextBalance = subMoney(current, transferRequest.amount, decimals);
       await db.wallet.put({
         id: account.accountNumber,
-        balance: current - transferRequest.amount,
-        currency: stored?.currency || 'TND',
+        ownerId,
+        balance: nextBalance,
+        currency,
         updatedAt: nowIso,
       });
 
       const localTx = await syncEngine.enqueueTransaction({
+        ownerId,
         amount: transferRequest.amount,
         type: 'DEBIT',
         category: 'AUTRE',
         description: transferRequest.description || 'Virement sortant',
+        paymentMethod: 'Virement',
         senderAccountNumber: account.accountNumber,
         recipientAccountNumber: transferRequest.recipientAccountNumber,
+        timestamp: nowIso,
       });
 
       return {
@@ -154,32 +207,55 @@ export const initiateTransfer = async (transferRequest: TransferRequest): Promis
     }
   }
 
-  // 3. Demo Session
+  // 3. Demo Session (strictly Dexie, NEVER enqueued to sync_queue)
   if (storedToken === 'sw-demo-session') {
-    const current = Number(localStorage.getItem('sw_demo_balance') || '79.98');
+    await seedDemoData();
+    const walletRow = await db.wallet.get(DEMO_ACCOUNT_NUMBER);
+    const currency = walletRow?.currency || 'TND';
+    const decimals = getCurrencyDecimals(currency);
+    const current = walletRow?.balance ?? 0;
     if (current < transferRequest.amount) {
       throw new Error('Solde démo insuffisant pour effectuer ce virement.');
     }
-    const newBal = current - transferRequest.amount;
-    localStorage.setItem('sw_demo_balance', newBal.toFixed(2));
 
-    const localTx = await syncEngine.enqueueTransaction({
-      amount: transferRequest.amount,
-      type: 'DEBIT',
-      category: 'AUTRE',
-      description: transferRequest.description || 'Virement sortant (Mode Démo)',
-      senderAccountNumber: 'SW-3 6395 5398 7',
-      recipientAccountNumber: transferRequest.recipientAccountNumber,
+    const nextBalance = subMoney(current, transferRequest.amount, decimals);
+    const desc = transferRequest.description || 'Virement sortant (Mode Démo)';
+
+    await db.transaction('rw', db.wallet, db.transactions, async () => {
+      await db.wallet.put({
+        id: DEMO_ACCOUNT_NUMBER,
+        ownerId: DEMO_OWNER_ID,
+        balance: nextBalance,
+        currency,
+        updatedAt: nowIso,
+      });
+      await db.transactions.add({
+        ownerId: DEMO_OWNER_ID,
+        clientUuid,
+        remoteId: clientUuid,
+        amount: transferRequest.amount,
+        type: 'DEBIT',
+        category: 'AUTRE',
+        description: desc,
+        timestamp: nowIso,
+        localCreatedAt: nowIso,
+        paymentMethod: 'Virement',
+        senderAccountNumber: DEMO_ACCOUNT_NUMBER,
+        recipientAccountNumber: transferRequest.recipientAccountNumber,
+        syncStatus: 'synced',
+      });
     });
 
+    localStorage.setItem('sw_demo_balance', nextBalance.toFixed(decimals));
+
     return {
-      id: localTx.clientUuid || String(localTx.id || Date.now()),
+      id: clientUuid,
       amount: transferRequest.amount,
-      timestamp: localTx.timestamp,
+      timestamp: nowIso,
       type: 'DEBIT',
       category: 'AUTRE',
-      description: transferRequest.description || 'Virement sortant (Mode Démo)',
-      senderAccountNumber: 'SW-3 6395 5398 7',
+      description: desc,
+      senderAccountNumber: DEMO_ACCOUNT_NUMBER,
       recipientAccountNumber: transferRequest.recipientAccountNumber,
     };
   }
@@ -193,13 +269,44 @@ export const initiateTransfer = async (transferRequest: TransferRequest): Promis
  */
 export const createExpense = async (expenseRequest: ExpenseRequest): Promise<TransactionResponse> => {
   const storedToken = localStorage.getItem('token');
-  const nowIso = new Date().toISOString();
-  const clientUuid = `tx_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  const nowIso = expenseRequest.timestamp || new Date().toISOString();
+  const clientUuid = makeClientUuid();
 
   // 1. Supabase Cloud Session
   if (isSupabaseConfigured && supabase) {
-    const { data: { session } } = await supabase.auth.getSession();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     if (session?.user) {
+      const { data: rpcData, error: rpcError } = await supabase.rpc('record_transaction_rpc', {
+        p_id: clientUuid,
+        p_type: 'DEBIT',
+        p_amount: expenseRequest.amount,
+        p_category: expenseRequest.category,
+        p_description: expenseRequest.description || 'Dépense personnelle',
+        p_payment_method: 'Carte',
+        p_timestamp: nowIso,
+      });
+
+      if (!rpcError) {
+        const row = (rpcData && typeof rpcData === 'object' ? rpcData : {}) as Record<string, unknown>;
+        return {
+          id: (row.id as string | number) || clientUuid,
+          amount: Number(row.amount ?? expenseRequest.amount),
+          timestamp: String(row.timestamp || nowIso),
+          type: 'DEBIT',
+          category: (row.category as TransactionCategory) || expenseRequest.category,
+          description: String(row.description || expenseRequest.description || 'Dépense personnelle'),
+          senderAccountNumber: (row.sender_account_number as string | null) ?? null,
+          recipientAccountNumber: null,
+        };
+      }
+
+      if (!isMissingRpcError(rpcError, 'record_transaction_rpc')) {
+        throw new Error(rpcError.message || 'Échec de la dépense.');
+      }
+
+      // Safe PGRST202 fallback (trigger updates wallet balance on INSERT)
       let { data: wallet } = await supabase
         .from('wallets')
         .select('*')
@@ -212,8 +319,8 @@ export const createExpense = async (expenseRequest: ExpenseRequest): Promise<Tra
           .from('wallets')
           .insert({
             user_id: session.user.id,
-            balance: 1000.00,
-            currency: 'EUR',
+            balance: 1000.0,
+            currency: getActiveCurrency(),
             account_number: newAcc,
           })
           .select('*')
@@ -244,15 +351,7 @@ export const createExpense = async (expenseRequest: ExpenseRequest): Promise<Tra
         .select('*')
         .single();
 
-      if (txError) throw txError;
-
-      await supabase
-        .from('wallets')
-        .update({
-          balance: currentBalance - expenseRequest.amount,
-          updated_at: nowIso,
-        })
-        .eq('user_id', session.user.id);
+      if (txError) throw new Error(txError.message || 'Échec de la dépense.');
 
       return {
         id: txRow?.id || clientUuid,
@@ -271,25 +370,34 @@ export const createExpense = async (expenseRequest: ExpenseRequest): Promise<Tra
   if (isLocalToken(storedToken)) {
     const account = findLocalAccountByToken(storedToken);
     if (account) {
+      const ownerId = `local:${account.id}`;
       const stored = await db.wallet.get(account.accountNumber);
-      const current = stored?.balance || 0;
+      const currency = stored?.currency || getActiveCurrency();
+      const decimals = getCurrencyDecimals(currency);
+      const current = stored?.balance ?? 0;
       if (current < expenseRequest.amount) {
         throw new Error('Solde local insuffisant pour cette dépense.');
       }
+
+      const nextBalance = subMoney(current, expenseRequest.amount, decimals);
       await db.wallet.put({
         id: account.accountNumber,
-        balance: current - expenseRequest.amount,
-        currency: stored?.currency || 'TND',
+        ownerId,
+        balance: nextBalance,
+        currency,
         updatedAt: nowIso,
       });
 
       const localTx = await syncEngine.enqueueTransaction({
+        ownerId,
         amount: expenseRequest.amount,
         type: 'DEBIT',
         category: expenseRequest.category,
         description: expenseRequest.description || 'Dépense personnelle',
+        paymentMethod: 'Carte',
         senderAccountNumber: account.accountNumber,
         recipientAccountNumber: null,
+        timestamp: nowIso,
       });
 
       return {
@@ -305,32 +413,55 @@ export const createExpense = async (expenseRequest: ExpenseRequest): Promise<Tra
     }
   }
 
-  // 3. Demo Session
+  // 3. Demo Session (strictly Dexie, NEVER enqueued to sync_queue)
   if (storedToken === 'sw-demo-session') {
-    const current = Number(localStorage.getItem('sw_demo_balance') || '79.98');
+    await seedDemoData();
+    const walletRow = await db.wallet.get(DEMO_ACCOUNT_NUMBER);
+    const currency = walletRow?.currency || 'TND';
+    const decimals = getCurrencyDecimals(currency);
+    const current = walletRow?.balance ?? 0;
     if (current < expenseRequest.amount) {
       throw new Error('Solde démo insuffisant pour cette dépense.');
     }
-    const newBal = current - expenseRequest.amount;
-    localStorage.setItem('sw_demo_balance', newBal.toFixed(2));
 
-    const localTx = await syncEngine.enqueueTransaction({
-      amount: expenseRequest.amount,
-      type: 'DEBIT',
-      category: expenseRequest.category,
-      description: expenseRequest.description || 'Dépense personnelle (Mode Démo)',
-      senderAccountNumber: 'SW-3 6395 5398 7',
-      recipientAccountNumber: null,
+    const nextBalance = subMoney(current, expenseRequest.amount, decimals);
+    const desc = expenseRequest.description || 'Dépense personnelle';
+
+    await db.transaction('rw', db.wallet, db.transactions, async () => {
+      await db.wallet.put({
+        id: DEMO_ACCOUNT_NUMBER,
+        ownerId: DEMO_OWNER_ID,
+        balance: nextBalance,
+        currency,
+        updatedAt: nowIso,
+      });
+      await db.transactions.add({
+        ownerId: DEMO_OWNER_ID,
+        clientUuid,
+        remoteId: clientUuid,
+        amount: expenseRequest.amount,
+        type: 'DEBIT',
+        category: expenseRequest.category,
+        description: desc,
+        timestamp: nowIso,
+        localCreatedAt: nowIso,
+        paymentMethod: 'Carte',
+        senderAccountNumber: DEMO_ACCOUNT_NUMBER,
+        recipientAccountNumber: null,
+        syncStatus: 'synced',
+      });
     });
 
+    localStorage.setItem('sw_demo_balance', nextBalance.toFixed(decimals));
+
     return {
-      id: localTx.clientUuid || String(localTx.id || Date.now()),
+      id: clientUuid,
       amount: expenseRequest.amount,
-      timestamp: localTx.timestamp,
+      timestamp: nowIso,
       type: 'DEBIT',
       category: expenseRequest.category,
-      description: expenseRequest.description || 'Dépense personnelle (Mode Démo)',
-      senderAccountNumber: 'SW-3 6395 5398 7',
+      description: desc,
+      senderAccountNumber: DEMO_ACCOUNT_NUMBER,
       recipientAccountNumber: null,
     };
   }
@@ -344,13 +475,44 @@ export const createExpense = async (expenseRequest: ExpenseRequest): Promise<Tra
  */
 export const createDeposit = async (depositRequest: DepositRequest): Promise<TransactionResponse> => {
   const storedToken = localStorage.getItem('token');
-  const nowIso = new Date().toISOString();
-  const clientUuid = `tx_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  const nowIso = depositRequest.timestamp || new Date().toISOString();
+  const clientUuid = makeClientUuid();
 
   // 1. Supabase Cloud Session
   if (isSupabaseConfigured && supabase) {
-    const { data: { session } } = await supabase.auth.getSession();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     if (session?.user) {
+      const { data: rpcData, error: rpcError } = await supabase.rpc('record_transaction_rpc', {
+        p_id: clientUuid,
+        p_type: 'CREDIT',
+        p_amount: depositRequest.amount,
+        p_category: 'REVENUS',
+        p_description: depositRequest.description || 'Dépôt de fonds',
+        p_payment_method: 'Carte',
+        p_timestamp: nowIso,
+      });
+
+      if (!rpcError) {
+        const row = (rpcData && typeof rpcData === 'object' ? rpcData : {}) as Record<string, unknown>;
+        return {
+          id: (row.id as string | number) || clientUuid,
+          amount: Number(row.amount ?? depositRequest.amount),
+          timestamp: String(row.timestamp || nowIso),
+          type: 'CREDIT',
+          category: 'REVENUS',
+          description: String(row.description || depositRequest.description || 'Dépôt de fonds'),
+          senderAccountNumber: null,
+          recipientAccountNumber: (row.recipient_account_number as string | null) ?? null,
+        };
+      }
+
+      if (!isMissingRpcError(rpcError, 'record_transaction_rpc')) {
+        throw new Error(rpcError.message || 'Échec du dépôt.');
+      }
+
+      // Safe PGRST202 fallback (trigger updates wallet balance on INSERT)
       let { data: wallet } = await supabase
         .from('wallets')
         .select('*')
@@ -363,16 +525,14 @@ export const createDeposit = async (depositRequest: DepositRequest): Promise<Tra
           .from('wallets')
           .insert({
             user_id: session.user.id,
-            balance: 1000.00,
-            currency: 'EUR',
+            balance: 1000.0,
+            currency: getActiveCurrency(),
             account_number: newAcc,
           })
           .select('*')
           .single();
         wallet = created;
       }
-
-      const newBalance = (Number(wallet?.balance) || 0) + depositRequest.amount;
 
       const { data: txRow, error: txError } = await supabase
         .from('transactions')
@@ -392,16 +552,7 @@ export const createDeposit = async (depositRequest: DepositRequest): Promise<Tra
         .select('*')
         .single();
 
-      if (txError) throw txError;
-
-      // Update wallet balance in Supabase
-      await supabase
-        .from('wallets')
-        .update({
-          balance: newBalance,
-          updated_at: nowIso,
-        })
-        .eq('user_id', session.user.id);
+      if (txError) throw new Error(txError.message || 'Échec du dépôt.');
 
       return {
         id: txRow?.id || clientUuid,
@@ -420,22 +571,30 @@ export const createDeposit = async (depositRequest: DepositRequest): Promise<Tra
   if (isLocalToken(storedToken)) {
     const account = findLocalAccountByToken(storedToken);
     if (account) {
+      const ownerId = `local:${account.id}`;
       const stored = await db.wallet.get(account.accountNumber);
-      const newBal = (stored?.balance || 0) + depositRequest.amount;
+      const currency = stored?.currency || getActiveCurrency();
+      const decimals = getCurrencyDecimals(currency);
+      const nextBalance = addMoney(stored?.balance ?? 0, depositRequest.amount, decimals);
+
       await db.wallet.put({
         id: account.accountNumber,
-        balance: newBal,
-        currency: stored?.currency || 'TND',
+        ownerId,
+        balance: nextBalance,
+        currency,
         updatedAt: nowIso,
       });
 
       const localTx = await syncEngine.enqueueTransaction({
+        ownerId,
         amount: depositRequest.amount,
         type: 'CREDIT',
         category: 'REVENUS',
         description: depositRequest.description || 'Dépôt de fonds',
+        paymentMethod: 'Carte',
         senderAccountNumber: null,
         recipientAccountNumber: account.accountNumber,
+        timestamp: nowIso,
       });
 
       return {
@@ -451,35 +610,201 @@ export const createDeposit = async (depositRequest: DepositRequest): Promise<Tra
     }
   }
 
-  // 3. Demo Session
+  // 3. Demo Session (strictly Dexie, NEVER enqueued to sync_queue)
   if (storedToken === 'sw-demo-session') {
-    const current = Number(localStorage.getItem('sw_demo_balance') || '79.98');
-    const newBal = current + depositRequest.amount;
-    localStorage.setItem('sw_demo_balance', newBal.toFixed(2));
+    await seedDemoData();
+    const walletRow = await db.wallet.get(DEMO_ACCOUNT_NUMBER);
+    const currency = walletRow?.currency || 'TND';
+    const decimals = getCurrencyDecimals(currency);
+    const nextBalance = addMoney(walletRow?.balance ?? 0, depositRequest.amount, decimals);
+    const desc = depositRequest.description || 'Dépôt de fonds';
 
-    const localTx = await syncEngine.enqueueTransaction({
-      amount: depositRequest.amount,
-      type: 'CREDIT',
-      category: 'REVENUS',
-      description: depositRequest.description || 'Dépôt de fonds (Mode Démo)',
-      senderAccountNumber: null,
-      recipientAccountNumber: 'SW-3 6395 5398 7',
+    await db.transaction('rw', db.wallet, db.transactions, async () => {
+      await db.wallet.put({
+        id: DEMO_ACCOUNT_NUMBER,
+        ownerId: DEMO_OWNER_ID,
+        balance: nextBalance,
+        currency,
+        updatedAt: nowIso,
+      });
+      await db.transactions.add({
+        ownerId: DEMO_OWNER_ID,
+        clientUuid,
+        remoteId: clientUuid,
+        amount: depositRequest.amount,
+        type: 'CREDIT',
+        category: 'REVENUS',
+        description: desc,
+        timestamp: nowIso,
+        localCreatedAt: nowIso,
+        paymentMethod: 'Carte',
+        senderAccountNumber: null,
+        recipientAccountNumber: DEMO_ACCOUNT_NUMBER,
+        syncStatus: 'synced',
+      });
     });
 
+    localStorage.setItem('sw_demo_balance', nextBalance.toFixed(decimals));
+
     return {
-      id: localTx.clientUuid || String(localTx.id || Date.now()),
+      id: clientUuid,
       amount: depositRequest.amount,
-      timestamp: localTx.timestamp,
+      timestamp: nowIso,
       type: 'CREDIT',
       category: 'REVENUS',
-      description: depositRequest.description || 'Dépôt de fonds (Mode Démo)',
+      description: desc,
       senderAccountNumber: null,
-      recipientAccountNumber: 'SW-3 6395 5398 7',
+      recipientAccountNumber: DEMO_ACCOUNT_NUMBER,
     };
   }
 
   const response = await axiosInstance.post<TransactionResponse>('/v1/transactions/deposit', depositRequest);
   return response.data;
+};
+
+/**
+ * Undo / Delete a transaction and reverse its impact on wallet balance
+ */
+export const undoTransaction = async (transactionId: string | number): Promise<void> => {
+  const idStr = String(transactionId ?? '').trim();
+  if (!idStr) {
+    throw new Error('Identifiant de transaction invalide.');
+  }
+
+  const storedToken = localStorage.getItem('token');
+
+  // 1. Supabase Cloud Session
+  if (isSupabaseConfigured && supabase) {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (session?.user) {
+      const { error: rpcError } = await supabase.rpc('undo_transaction_rpc', {
+        p_tx_id: idStr,
+      });
+
+      if (!rpcError) return;
+
+      if (!isMissingRpcError(rpcError, 'undo_transaction_rpc')) {
+        throw new Error(rpcError.message || "Impossible d'annuler cette transaction.");
+      }
+
+      // Safe PGRST202 fallback
+      const { data: tx, error: fetchError } = await supabase
+        .from('transactions')
+        .select('*')
+        .eq('id', idStr)
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+
+      if (fetchError) {
+        throw new Error(fetchError.message || 'Erreur lors de la recherche de la transaction.');
+      }
+      if (!tx) {
+        throw new Error('Transaction introuvable.');
+      }
+
+      const { error: deleteError } = await supabase
+        .from('transactions')
+        .delete()
+        .eq('id', idStr)
+        .eq('user_id', session.user.id);
+
+      if (deleteError) {
+        throw new Error(deleteError.message || "Impossible de supprimer la transaction.");
+      }
+
+      const { data: wallet } = await supabase
+        .from('wallets')
+        .select('*')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+
+      if (wallet) {
+        const decimals = getCurrencyDecimals(wallet.currency || 'TND');
+        const currentBal = Number(wallet.balance) || 0;
+        const amt = Number(tx.amount) || 0;
+        const newBal = tx.type === 'DEBIT' ? addMoney(currentBal, amt, decimals) : subMoney(currentBal, amt, decimals);
+
+        const { error: walletError } = await supabase
+          .from('wallets')
+          .update({ balance: newBal, updated_at: new Date().toISOString() })
+          .eq('user_id', session.user.id);
+
+        if (walletError) {
+          throw new Error(walletError.message || 'Impossible de mettre à jour le solde.');
+        }
+      }
+      return;
+    }
+  }
+
+  // 2. Local Account (Dexie DB, owner-scoped)
+  if (isLocalToken(storedToken)) {
+    const account = findLocalAccountByToken(storedToken);
+    if (!account) {
+      throw new Error('Compte local introuvable.');
+    }
+    const ownerId = `local:${account.id}`;
+    const ownerTxs = await db.transactions.where('ownerId').equals(ownerId).toArray();
+    const tx = ownerTxs.find((t) => String(t.id) === idStr || t.clientUuid === idStr || String(t.remoteId) === idStr);
+    if (!tx) {
+      throw new Error('Transaction introuvable.');
+    }
+
+    await db.transaction('rw', db.wallet, db.transactions, db.sync_queue, async () => {
+      const stored = await db.wallet.get(account.accountNumber);
+      if (stored) {
+        const decimals = getCurrencyDecimals(stored.currency || 'TND');
+        const amt = Number(tx.amount) || 0;
+        const newBal = tx.type === 'DEBIT' ? addMoney(stored.balance, amt, decimals) : subMoney(stored.balance, amt, decimals);
+        await db.wallet.put({ ...stored, ownerId, balance: newBal, updatedAt: new Date().toISOString() });
+      }
+      if (tx.id !== undefined) {
+        await db.transactions.delete(tx.id);
+      }
+      if (tx.clientUuid) {
+        await db.sync_queue.where('clientUuid').equals(tx.clientUuid).delete();
+      }
+    });
+    await syncEngine.refreshPendingCount();
+    return;
+  }
+
+  // 3. Demo Session (Dexie DB, ownerId = 'demo')
+  if (storedToken === 'sw-demo-session') {
+    const demoTxs = await db.transactions.where('ownerId').equals(DEMO_OWNER_ID).toArray();
+    const tx = demoTxs.find((t) => String(t.id) === idStr || t.clientUuid === idStr || String(t.remoteId) === idStr);
+    if (!tx) {
+      throw new Error('Transaction introuvable.');
+    }
+
+    const walletRow = await db.wallet.get(DEMO_ACCOUNT_NUMBER);
+    const currency = walletRow?.currency || 'TND';
+    const decimals = getCurrencyDecimals(currency);
+    const current = walletRow?.balance ?? 0;
+    const amt = Number(tx.amount) || 0;
+    const newBal = tx.type === 'DEBIT' ? addMoney(current, amt, decimals) : subMoney(current, amt, decimals);
+
+    await db.transaction('rw', db.wallet, db.transactions, async () => {
+      await db.wallet.put({
+        id: DEMO_ACCOUNT_NUMBER,
+        ownerId: DEMO_OWNER_ID,
+        balance: newBal,
+        currency,
+        updatedAt: new Date().toISOString(),
+      });
+      if (tx.id !== undefined) {
+        await db.transactions.delete(tx.id);
+      }
+    });
+
+    localStorage.setItem('sw_demo_balance', newBal.toFixed(decimals));
+    return;
+  }
+
+  // 4. Spring Boot Backend API
+  await axiosInstance.delete(`/v1/transactions/${encodeURIComponent(idStr)}`);
 };
 
 /**
@@ -490,7 +815,9 @@ export const getTransactionHistory = async (): Promise<TransactionResponse[]> =>
 
   // 1. Supabase Cloud Session
   if (isSupabaseConfigured && supabase) {
-    const { data: { session } } = await supabase.auth.getSession();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     if (session?.user) {
       const { data, error } = await supabase
         .from('transactions')
@@ -514,12 +841,21 @@ export const getTransactionHistory = async (): Promise<TransactionResponse[]> =>
     }
   }
 
-  // 2. Local Account or Demo Session (Dexie DB)
-  if (isLocalToken(storedToken) || storedToken === 'sw-demo-session') {
-    const localTxs = await db.transactions.orderBy('timestamp').reverse().toArray().catch(() => []);
-    if (Array.isArray(localTxs) && localTxs.length > 0) {
-      return localTxs.map((local) => ({
-        id: local.clientUuid || String(local.id || Date.now()),
+  // 2. Local Account (Dexie DB, owner-scoped)
+  if (isLocalToken(storedToken)) {
+    const account = findLocalAccountByToken(storedToken);
+    if (!account) return [];
+    const ownerId = `local:${account.id}`;
+    const localTxs = await db.transactions
+      .where('ownerId')
+      .equals(ownerId)
+      .toArray()
+      .catch(() => []);
+
+    return localTxs
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .map((local) => ({
+        id: local.clientUuid || String(local.id ?? Date.now()),
         amount: Number(local.amount),
         timestamp: local.timestamp,
         type: local.type,
@@ -528,8 +864,29 @@ export const getTransactionHistory = async (): Promise<TransactionResponse[]> =>
         senderAccountNumber: local.senderAccountNumber ?? null,
         recipientAccountNumber: local.recipientAccountNumber ?? null,
       }));
-    }
-    return [];
+  }
+
+  // 3. Demo Session (Dexie DB, owner-scoped)
+  if (storedToken === 'sw-demo-session') {
+    await seedDemoData();
+    const demoTxs = await db.transactions
+      .where('ownerId')
+      .equals(DEMO_OWNER_ID)
+      .toArray()
+      .catch(() => []);
+
+    return demoTxs
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .map((local) => ({
+        id: local.clientUuid || String(local.id ?? Date.now()),
+        amount: Number(local.amount),
+        timestamp: local.timestamp,
+        type: local.type,
+        category: (local.category as TransactionCategory) || null,
+        description: local.description ?? null,
+        senderAccountNumber: local.senderAccountNumber ?? null,
+        recipientAccountNumber: local.recipientAccountNumber ?? null,
+      }));
   }
 
   try {

@@ -1,21 +1,33 @@
-import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { ShieldCheck } from 'lucide-react'
-import Logo from '../brand/Logo'
-import VaultisMascot from '../brand/VaultisMascot'
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { Moon, ShieldCheck, Sun } from "lucide-react";
+import Logo from "../brand/Logo";
+import VaultisMascot from "../brand/VaultisMascot";
 import {
   FintechStatsCorner,
   FintechCashFlowCorner,
   FintechBankPattern,
-} from '../brand/FintechBackgroundDecor'
+} from "../brand/FintechBackgroundDecor";
+import { useTheme } from "../../theme/ThemeProvider";
+import { useLanguage } from "../../context/LanguageContext";
+import { useToast } from "../../context/ToastContext";
+import { useTr } from "../useTr";
+import type { Language } from "../../lib/i18n";
+import { cn } from "../../lib/cn";
 
 interface UnifiedAuthLayoutProps {
-  title: string
-  subtitle?: string
-  type: 'login' | 'register'
-  mascotGreeting?: string
-  children: ReactNode
+  title: string;
+  subtitle?: string;
+  type: "login" | "register";
+  mascotGreeting?: string;
+  children: ReactNode;
 }
+
+const LANGUAGES: { value: Language; label: string }[] = [
+  { value: "fr", label: "FR" },
+  { value: "en", label: "EN" },
+  { value: "ar", label: "عربي" },
+];
 
 export default function UnifiedAuthLayout({
   title,
@@ -23,120 +35,175 @@ export default function UnifiedAuthLayout({
   mascotGreeting,
   children,
 }: UnifiedAuthLayoutProps) {
-  const isLogin = type === 'login'
+  const isLogin = type === "login";
+  const { theme, toggleTheme } = useTheme();
+  const { language, setLanguage, t } = useLanguage();
+  const { showToast } = useToast();
+  const tr = useTr();
+
+  const handleSocialClick = (provider: string) => {
+    showToast({
+      type: "info",
+      message: tr("auth_social_soon", {
+        fr: `La connexion OAuth ${provider} arrive bientôt. Utilisez vos identifiants ou la Démo interactive.`,
+        en: `${provider} OAuth sign-in is coming soon. Use your credentials or the interactive Demo.`,
+        ar: `تسجيل الدخول عبر ${provider} قريباً. استخدم بياناتك أو العرض التجريبي المباشر.`,
+      }),
+    });
+  };
 
   return (
-    <div className="relative min-h-screen w-full bg-[#edf1f5] flex items-center justify-center p-4 sm:p-6 lg:p-8 overflow-x-hidden selection:bg-emerald-500 selection:text-white">
-      {/* ========================================================= */}
-      {/* ARTISTIC BACKGROUND ACCENTS (Elite Vector Fintech Decor)  */}
-      {/* ========================================================= */}
-      {/* Bottom-left Cash & Currency Flow Graphic */}
-      <FintechCashFlowCorner className="fixed bottom-0 left-0 w-[380px] sm:w-[480px] lg:w-[540px] z-0" />
+    <div className="relative min-h-screen w-full bg-[var(--bg-2)] text-[var(--text)] flex items-center justify-center p-4 sm:p-6 lg:p-8 overflow-x-hidden selection:bg-emerald-500 selection:text-white transition-colors duration-300">
+      {/* Artistic background accents */}
+      <FintechCashFlowCorner className="fixed bottom-0 start-0 w-[380px] sm:w-[480px] lg:w-[540px] z-0 dark:opacity-20" />
+      <FintechStatsCorner className="fixed top-0 end-0 w-[380px] sm:w-[480px] lg:w-[540px] z-0 dark:opacity-20" />
 
-      {/* Top-right Financial Statistics & Market Growth Graph */}
-      <FintechStatsCorner className="fixed top-0 right-0 w-[380px] sm:w-[480px] lg:w-[540px] z-0" />
-
-      {/* Ambient subtle light wash */}
       <div
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.5)_0%,transparent_70%)] z-0"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.45)_0%,transparent_70%)] dark:opacity-15 z-0"
         aria-hidden="true"
       />
 
-      {/* ========================================================= */}
-      {/* MAIN SPLIT-CARD CONTAINER (Clean, Rounded-3xl, Shadow-2xl) */}
-      {/* ========================================================= */}
-      <div className="relative z-10 w-full max-w-4xl lg:max-w-[980px] min-h-[580px] lg:min-h-[620px] bg-white rounded-[28px] sm:rounded-[36px] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.14),0_10px_25px_-5px_rgba(16,185,129,0.06)] overflow-hidden flex flex-col md:flex-row border border-slate-100">
-
-        {/* ========================================================= */}
-        {/* LEFT SECTION: Emerald Panel (Brand Gradient + Mascot + Action) */}
-        {/* ========================================================= */}
+      {/* Main Split-Card Container */}
+      <div className="relative z-10 w-full max-w-4xl lg:max-w-[980px] min-h-[580px] lg:min-h-[620px] bg-[var(--surface)] rounded-[28px] sm:rounded-[36px] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.22),0_10px_25px_-5px_rgba(16,185,129,0.1)] overflow-hidden flex flex-col md:flex-row border border-[var(--line-strong)]">
+        {/* Left Section: Emerald Panel */}
         <section className="relative w-full md:w-[44%] lg:w-[42%] bg-gradient-to-br from-[#10b981] via-[#059669] to-[#047857] p-7 sm:p-9 flex flex-col justify-between items-center text-center text-white overflow-hidden">
-          {/* Luxury Bank Guilloché & Security Watermark Pattern */}
           <FintechBankPattern className="z-0" />
 
-          {/* Top Brand Logo */}
-          <div className="relative z-10 w-full flex items-center justify-between">
+          <div className="relative z-10 w-full flex items-center justify-between gap-2">
             <Logo theme="dark" />
-            <span className="hidden sm:inline-block text-[10px] font-semibold tracking-wider text-emerald-100/70 uppercase px-2.5 py-1 rounded-full bg-emerald-900/30 border border-emerald-400/20">
-              Banque Privée
+            <span className="hidden sm:inline-block text-[10px] font-semibold tracking-wider text-emerald-100/80 uppercase px-2.5 py-1 rounded-full bg-emerald-950/35 border border-emerald-300/20">
+              {tr("auth_private_banking", {
+                fr: "Banque Privée",
+                en: "Private Banking",
+                ar: "خدمات بنكية خاصة",
+              })}
             </span>
           </div>
 
-          {/* Center Column: Greeting Headline + Subtext + Animated Mascot + Outline Pill Button */}
           <div className="relative z-10 my-auto py-5 sm:py-6 flex flex-col items-center max-w-xs">
             {isLogin ? (
               <>
                 <h2 className="text-2xl sm:text-[30px] font-extrabold text-white tracking-tight leading-tight">
-                  Bonjour !
+                  {tr("auth_panel_login_title", {
+                    fr: "Bonjour !",
+                    en: "Hello!",
+                    ar: "مرحباً!",
+                  })}
                 </h2>
                 <p className="mt-2 text-xs sm:text-sm text-emerald-50/90 leading-relaxed font-normal">
-                  Entrez vos coordonnées et découvrez nos services financiers nouvelle génération.
+                  {tr("auth_panel_login_sub", {
+                    fr: "Entrez vos coordonnées et découvrez nos services financiers nouvelle génération.",
+                    en: "Enter your credentials to access next-generation personal wealth management.",
+                    ar: "أدخل بياناتك واكتشف خدماتنا المالية من الجيل الجديد.",
+                  })}
                 </p>
               </>
             ) : (
               <>
                 <h2 className="text-2xl sm:text-[30px] font-extrabold text-white tracking-tight leading-tight">
-                  Welcome Back!
+                  {tr("auth_panel_register_title", {
+                    fr: "Ravi de vous revoir !",
+                    en: "Welcome Back!",
+                    ar: "أهلاً بعودتك!",
+                  })}
                 </h2>
                 <p className="mt-2 text-xs sm:text-sm text-emerald-50/90 leading-relaxed font-normal">
-                  Pour rester connecté avec nous, connectez-vous avec vos identifiants personnels.
+                  {tr("auth_panel_register_sub", {
+                    fr: "Pour rester connecté avec nous, connectez-vous avec vos identifiants personnels.",
+                    en: "Already have an account? Sign in with your personal credentials.",
+                    ar: "هل لديك حساب بالفعل؟ سجّل الدخول ببياناتك الشخصية.",
+                  })}
                 </p>
               </>
             )}
 
-            {/* Elegant Animated Mascot In the Green Section */}
             <div className="my-4 sm:my-5 flex items-center justify-center">
               <VaultisMascot
-                greeting={mascotGreeting || (isLogin ? 'Bienvenue !' : 'Ravi de vous revoir !')}
+                greeting={
+                  mascotGreeting ||
+                  (isLogin
+                    ? tr("auth_mascot_welcome", { fr: "Bienvenue !", en: "Welcome!", ar: "أهلاً بك!" })
+                    : tr("auth_mascot_back", { fr: "Ravi de vous revoir !", en: "Good to see you!", ar: "سعداء بعودتك!" }))
+                }
                 className="w-full max-w-[210px] sm:max-w-[235px] h-auto"
               />
             </div>
 
-            {/* White Outline Rounded Pill Button */}
             {isLogin ? (
               <Link
                 to="/register"
                 className="inline-flex items-center justify-center px-10 py-3 rounded-full border-2 border-white text-white text-xs sm:text-sm font-bold uppercase tracking-wider hover:bg-white hover:text-emerald-700 transition duration-200 shadow-sm active:scale-95"
               >
-                S'INSCRIRE
+                {t("register_button")}
               </Link>
             ) : (
               <Link
                 to="/login"
                 className="inline-flex items-center justify-center px-10 py-3 rounded-full border-2 border-white text-white text-xs sm:text-sm font-bold uppercase tracking-wider hover:bg-white hover:text-emerald-700 transition duration-200 shadow-sm active:scale-95"
               >
-                SE CONNECTER
+                {t("login_button")}
               </Link>
             )}
           </div>
 
-          {/* Bottom Security Micro-Footnote */}
-          <div className="relative z-10 text-[11px] text-emerald-100/75 flex items-center gap-1.5 pt-2">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
-            <span>Sécurité certifiée SOC2 & Chiffrement AES-256</span>
+          <div className="relative z-10 text-[11px] text-emerald-100/80 flex items-center gap-1.5 pt-2">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-200 shrink-0" aria-hidden />
+            <span>JWT · Row Level Security · Offline-First</span>
           </div>
         </section>
 
-        {/* ========================================================= */}
-        {/* RIGHT SECTION: Pure White Panel (Title + Socials + Form) */}
-        {/* ========================================================= */}
-        <section className="relative w-full md:w-[56%] lg:w-[58%] bg-white p-7 sm:p-10 lg:p-12 flex flex-col justify-center items-center text-slate-900">
-          <div className="w-full max-w-sm sm:max-w-[390px] flex flex-col items-center">
+        {/* Right Section: Theme-Aware Surface Panel */}
+        <section className="relative w-full md:w-[56%] lg:w-[58%] bg-[var(--surface)] p-7 sm:p-10 lg:p-12 flex flex-col justify-center items-center text-[var(--text)]">
+          {/* Top-end Theme & Language Controls */}
+          <div className="mb-4 flex w-full items-center justify-end gap-2">
+            <div
+              className="inline-flex items-center rounded-full border border-[var(--line)] bg-[var(--surface-2)] p-0.5"
+              role="group"
+              aria-label={t("nav_language")}
+            >
+              {LANGUAGES.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setLanguage(item.value)}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer",
+                    language === item.value
+                      ? "bg-[var(--accent)] text-[var(--accent-ink)] shadow-2xs"
+                      : "text-[var(--muted)] hover:text-[var(--text)]"
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
 
-            {/* Title in Bold Emerald */}
-            <h1 className="text-2xl sm:text-3xl lg:text-[32px] font-extrabold text-emerald-600 tracking-tight text-center">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={t("nav_theme_toggle")}
+              title={t("nav_theme_toggle")}
+              className="grid h-8 w-8 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)] cursor-pointer"
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
+            </button>
+          </div>
+
+          <div className="w-full max-w-sm sm:max-w-[390px] flex flex-col items-center my-auto">
+            <h1 className="text-2xl sm:text-3xl lg:text-[32px] font-extrabold text-[var(--accent-text)] tracking-tight text-center">
               {title}
             </h1>
 
             {/* Circular Social Buttons Row */}
             <div className="flex items-center justify-center gap-3 mt-4 mb-3">
-              {/* Google Button */}
               <button
                 type="button"
-                title="Continuer avec Google"
-                className="w-11 h-11 rounded-full border border-slate-200/90 bg-white hover:border-emerald-500 hover:shadow-md transition-all flex items-center justify-center cursor-pointer group active:scale-95"
+                onClick={() => handleSocialClick("Google")}
+                title={tr("auth_google", { fr: "Continuer avec Google", en: "Continue with Google", ar: "المتابعة باستخدام Google" })}
+                aria-label={tr("auth_google", { fr: "Continuer avec Google", en: "Continue with Google", ar: "المتابعة باستخدام Google" })}
+                className="w-11 h-11 rounded-full border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:shadow-md transition-all flex items-center justify-center cursor-pointer active:scale-95"
               >
-                <svg className="h-4 w-4" viewBox="0 0 24 24">
+                <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden>
                   <path
                     fill="#4285F4"
                     d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -156,13 +223,14 @@ export default function UnifiedAuthLayout({
                 </svg>
               </button>
 
-              {/* Microsoft Button */}
               <button
                 type="button"
-                title="Continuer avec Microsoft"
-                className="w-11 h-11 rounded-full border border-slate-200/90 bg-white hover:border-emerald-500 hover:shadow-md transition-all flex items-center justify-center cursor-pointer group active:scale-95"
+                onClick={() => handleSocialClick("Microsoft")}
+                title={tr("auth_microsoft", { fr: "Continuer avec Microsoft", en: "Continue with Microsoft", ar: "المتابعة باستخدام Microsoft" })}
+                aria-label={tr("auth_microsoft", { fr: "Continuer avec Microsoft", en: "Continue with Microsoft", ar: "المتابعة باستخدام Microsoft" })}
+                className="w-11 h-11 rounded-full border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:shadow-md transition-all flex items-center justify-center cursor-pointer active:scale-95"
               >
-                <svg className="h-4 w-4" viewBox="0 0 23 23">
+                <svg className="h-4 w-4" viewBox="0 0 23 23" aria-hidden>
                   <path fill="#f35325" d="M1 1h10v10H1z" />
                   <path fill="#81bc06" d="M12 1h10v10H12z" />
                   <path fill="#05a6f0" d="M1 12h10v10H1z" />
@@ -170,13 +238,14 @@ export default function UnifiedAuthLayout({
                 </svg>
               </button>
 
-              {/* GitHub Button */}
               <button
                 type="button"
-                title="Continuer avec GitHub"
-                className="w-11 h-11 rounded-full border border-slate-200/90 bg-white hover:border-emerald-500 hover:shadow-md text-slate-800 transition-all flex items-center justify-center cursor-pointer group active:scale-95"
+                onClick={() => handleSocialClick("GitHub")}
+                title={tr("auth_github", { fr: "Continuer avec GitHub", en: "Continue with GitHub", ar: "المتابعة باستخدام GitHub" })}
+                aria-label={tr("auth_github", { fr: "Continuer avec GitHub", en: "Continue with GitHub", ar: "المتابعة باستخدام GitHub" })}
+                className="w-11 h-11 rounded-full border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:shadow-md text-[var(--text)] transition-all flex items-center justify-center cursor-pointer active:scale-95"
               >
-                <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+                <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden>
                   <path
                     fillRule="evenodd"
                     clipRule="evenodd"
@@ -186,54 +255,70 @@ export default function UnifiedAuthLayout({
               </button>
             </div>
 
-            {/* Subtle Divider Text */}
-            <p className="text-xs text-slate-400 font-medium text-center mb-4">
-              {isLogin ? 'ou avec vos identifiants :' : 'ou utilisez votre e-mail pour l\'inscription :'}
+            <p className="text-xs text-[var(--muted)] font-medium text-center mb-4">
+              {isLogin
+                ? tr("auth_or_credentials", {
+                    fr: "ou avec vos identifiants :",
+                    en: "or with your credentials:",
+                    ar: "أو باستخدام بياناتك:",
+                  })
+                : tr("auth_or_email", {
+                    fr: "ou utilisez votre e-mail pour l'inscription :",
+                    en: "or use your email to sign up:",
+                    ar: "أو استخدم بريدك الإلكتروني للتسجيل:",
+                  })}
             </p>
 
             {/* Form Slot */}
             <div className="w-full">{children}</div>
 
-            {/* Mobile Switch Link (shown only on small screens) */}
-            <div className="mt-4 text-center text-xs text-slate-500 md:hidden">
+            {/* Mobile Switch Link */}
+            <div className="mt-4 text-center text-xs text-[var(--muted)] md:hidden">
               {isLogin ? (
                 <span>
-                  Pas encore de compte ?{' '}
+                  {tr("auth_no_account", {
+                    fr: "Pas encore de compte ?",
+                    en: "Don't have an account?",
+                    ar: "ليس لديك حساب؟",
+                  })}{" "}
                   <Link
                     to="/register"
-                    className="font-bold text-emerald-600 transition hover:text-emerald-700 hover:underline"
+                    className="font-bold text-[var(--accent-text)] transition hover:underline"
                   >
-                    Créer un compte
+                    {tr("auth_create_account", {
+                      fr: "Créer un compte",
+                      en: "Create account",
+                      ar: "إنشاء حساب",
+                    })}
                   </Link>
                 </span>
               ) : (
                 <span>
-                  Déjà membre Vaultis ?{' '}
+                  {tr("auth_already_member", {
+                    fr: "Déjà membre Vaultis ?",
+                    en: "Already a Vaultis member?",
+                    ar: "هل لديك حساب بالفعل؟",
+                  })}{" "}
                   <Link
                     to="/login"
-                    className="font-bold text-emerald-600 transition hover:text-emerald-700 hover:underline"
+                    className="font-bold text-[var(--accent-text)] transition hover:underline"
                   >
-                    Se connecter
+                    {t("login_button")}
                   </Link>
                 </span>
               )}
             </div>
 
-            {/* Subtle Legal Footnote */}
-            <p className="mt-4 text-center text-[10px] text-slate-400">
-              En continuant, vous acceptez les{' '}
-              <a href="#" className="underline hover:text-slate-600">
-                Conditions
-              </a>{' '}
-              et la{' '}
-              <a href="#" className="underline hover:text-slate-600">
-                Confidentialité
-              </a>
-              .
+            <p className="mt-4 text-center text-[10px] text-[var(--subtle)]">
+              {tr("auth_legal_note", {
+                fr: "En continuant, vous acceptez les Conditions et la Confidentialité.",
+                en: "By continuing, you agree to the Terms and Privacy Policy.",
+                ar: "بالمتابعة، فإنك توافق على الشروط وسياسة الخصوصية.",
+              })}
             </p>
           </div>
         </section>
       </div>
     </div>
-  )
+  );
 }

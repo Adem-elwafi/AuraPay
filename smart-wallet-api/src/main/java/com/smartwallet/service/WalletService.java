@@ -28,6 +28,8 @@ public class WalletService {
     private final TransactionRepository transactionRepository;
     private static final String PREFIX = "SW-";
     private static final SecureRandom random = new SecureRandom();
+    private static final int P2P_REVERSAL_WINDOW_MINUTES = 15;
+    private static final String DEFAULT_DEPOSIT_DESCRIPTION = "Dépôt d'argent (Top-up)";
     private final UserRepository userRepository;
     private final NotificationService notificationService;
 
@@ -142,6 +144,11 @@ public class WalletService {
 
     @Transactional
     public TransactionResponse createExpense(String username, BigDecimal amount, TransactionCategory category, String description) {
+        return createExpense(username, amount, category, description, null);
+    }
+
+    @Transactional
+    public TransactionResponse createExpense(String username, BigDecimal amount, TransactionCategory category, String description, LocalDateTime timestamp) {
         validateAmount(amount, "Expense");
 
         if (category == null) {
@@ -160,7 +167,7 @@ public class WalletService {
 
         Transaction expenseTransaction = Transaction.builder()
                 .amount(amount)
-                .timestamp(LocalDateTime.now())
+                .timestamp(timestamp != null ? timestamp : LocalDateTime.now())
                 .type(Transaction.TransactionType.DEBIT)
                 .category(category)
                 .description(description)
@@ -178,6 +185,16 @@ public class WalletService {
 
     @Transactional
     public TransactionResponse deposit(String username, BigDecimal amount) {
+        return deposit(username, amount, null);
+    }
+
+    @Transactional
+    public TransactionResponse deposit(String username, BigDecimal amount, LocalDateTime timestamp) {
+        return deposit(username, amount, null, timestamp);
+    }
+
+    @Transactional
+    public TransactionResponse deposit(String username, BigDecimal amount, String description, LocalDateTime timestamp) {
         validateAmount(amount, "Deposit");
 
         User user = userRepository.findByUsername(username)
@@ -191,10 +208,10 @@ public class WalletService {
 
         Transaction depositTransaction = Transaction.builder()
                 .amount(amount)
-                .timestamp(LocalDateTime.now())
+                .timestamp(timestamp != null ? timestamp : LocalDateTime.now())
                 .type(Transaction.TransactionType.CREDIT)
                 .category(TransactionCategory.REVENUS)
-                .description("Dépôt d'argent (Top-up)")
+                .description(description == null || description.isBlank() ? DEFAULT_DEPOSIT_DESCRIPTION : description)
                 .senderWallet(wallet) // Auto-référence pour éviter NULL
                 .receiverWallet(wallet)
                 .build();
@@ -205,6 +222,80 @@ public class WalletService {
         notificationService.sendWalletUpdate(username, new WalletResponse(wallet.getAccountNumber(), wallet.getBalance(), wallet.getCurrency()));
 
         return TransactionResponse.fromEntity(savedDeposit);
+    }
+
+    /**
+     * Annule / Supprime une transaction et restitue le solde du portefeuille.
+     * La transaction est lue sans verrouiller de wallet, puis les wallets sont verrouillés
+     * par ID croissant (même ordre que {@link #transfer}) pour éviter les deadlocks.
+     */
+    @Transactional
+    public void undoTransaction(String username, Long transactionId) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+
+        Transaction transaction = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new IllegalArgumentException("Transaction not found"));
+
+        // Comparer des IDs uniquement : charger un Wallet avant le verrou laisserait un solde
+        // périmé dans le contexte de persistance (le SELECT ... FOR UPDATE ne le rafraîchit pas)
+        Long ownWalletId = walletRepository.findIdByUserId(user.getId())
+                .orElseThrow(() -> new RuntimeException("Wallet not found for this user"));
+        Long senderId = transaction.getSenderWallet() != null ? transaction.getSenderWallet().getId() : null;
+        Long receiverId = transaction.getReceiverWallet() != null ? transaction.getReceiverWallet().getId() : null;
+
+        // DEBIT : seul l'expéditeur peut annuler ; CREDIT : seul le bénéficiaire
+        boolean isDebit = transaction.getType() == Transaction.TransactionType.DEBIT;
+        if (!ownWalletId.equals(isDebit ? senderId : receiverId)) {
+            throw new IllegalArgumentException("You are not authorized to undo this transaction");
+        }
+
+        if (isDebit && receiverId != null && !receiverId.equals(senderId)) {
+            reverseTransfer(transaction, senderId, receiverId);
+        } else {
+            Wallet wallet = lockWallet(ownWalletId);
+            requireStillExists(transactionId);
+            BigDecimal amount = transaction.getAmount();
+            // Dépense → remboursement ; dépôt → retrait
+            wallet.setBalance(isDebit ? wallet.getBalance().add(amount) : wallet.getBalance().subtract(amount));
+            saveAndNotify(wallet, username);
+        }
+
+        transactionRepository.delete(transaction);
+    }
+
+    private void reverseTransfer(Transaction transaction, Long senderId, Long receiverId) {
+        if (transaction.getTimestamp() != null
+                && transaction.getTimestamp().isBefore(LocalDateTime.now().minusMinutes(P2P_REVERSAL_WINDOW_MINUTES))) {
+            throw new IllegalArgumentException("P2P transfer reversal window (15 minutes) has expired");
+        }
+
+        Wallet first = lockWallet(Math.min(senderId, receiverId));
+        Wallet second = lockWallet(Math.max(senderId, receiverId));
+        Wallet senderWallet = first.getId().equals(senderId) ? first : second;
+        Wallet receiverWallet = first.getId().equals(senderId) ? second : first;
+        requireStillExists(transaction.getId());
+
+        BigDecimal amount = transaction.getAmount();
+        if (receiverWallet.getBalance().compareTo(amount) < 0) {
+            throw new InsufficientBalanceException("Recipient has insufficient balance to reverse transfer");
+        }
+
+        senderWallet.setBalance(senderWallet.getBalance().add(amount));
+        receiverWallet.setBalance(receiverWallet.getBalance().subtract(amount));
+        saveAndNotify(senderWallet, senderWallet.getUser().getUsername());
+        saveAndNotify(receiverWallet, receiverWallet.getUser().getUsername());
+    }
+
+    // Empêche deux annulations concurrentes d'ajuster le solde deux fois
+    private void requireStillExists(Long transactionId) {
+        transactionRepository.lockById(transactionId)
+                .orElseThrow(() -> new IllegalArgumentException("Transaction not found"));
+    }
+
+    private void saveAndNotify(Wallet wallet, String username) {
+        walletRepository.save(wallet);
+        notificationService.sendWalletUpdate(username, new WalletResponse(wallet.getAccountNumber(), wallet.getBalance(), wallet.getCurrency()));
     }
 
     private Wallet lockWallet(Long walletId) {

@@ -1,8 +1,12 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, PieChart, TrendingUp } from "lucide-react";
+import { ArrowRight, BarChart2, PieChart, Plus } from "lucide-react";
+import Button from "../../components/ui/Button";
+import { useTr } from "../../components/useTr";
+import { useLanguage } from "../../context/LanguageContext";
+import { usePreferences } from "../../context/PreferencesContext";
 import { Card, CardHeader } from "../../components/ui/Card";
-import { IconTile, ProgressBar, Segmented } from "../../components/ui/primitives";
-import { formatEUR } from "../../lib/format";
+import { ProgressBar, Segmented } from "../../components/ui/primitives";
+import { formatMoney } from "../../lib/format";
 import FlowChart, { type FlowPoint } from "./FlowChart";
 
 export interface SpendingCategory {
@@ -11,7 +15,7 @@ export interface SpendingCategory {
 }
 
 export interface FlowInsight {
-  title: string;
+  title?: string;
   spendingChange: number;
 }
 
@@ -19,32 +23,28 @@ export interface FlowAnalyticsProps {
   dailyFlow: FlowPoint[];
   breakdown?: SpendingCategory[];
   insight?: FlowInsight;
+  currency?: string;
+  onSelectDate?: (dateStr: string) => void;
   onViewReport?: () => void;
+  onRecordTransaction?: () => void;
 }
 
-const RANGES = [
-  { value: 7, label: "7 j" },
-  { value: 30, label: "30 j" },
-];
-
-const DEFAULT_BREAKDOWN: SpendingCategory[] = [
-  { label: "Alimentation & Restauration", share: 45 },
-  { label: "Loisirs & Style de vie", share: 30 },
-  { label: "Transport & Mobilité", share: 15 },
-  { label: "Autres", share: 10 },
-];
-
 const DEFAULT_INSIGHT: FlowInsight = {
-  title: "Insight Elite",
-  spendingChange: -12,
+  spendingChange: 0,
 };
 
 export default function FlowAnalytics({
   dailyFlow,
-  breakdown = DEFAULT_BREAKDOWN,
+  breakdown = [],
   insight = DEFAULT_INSIGHT,
+  currency = "TND",
+  onSelectDate,
   onViewReport,
+  onRecordTransaction,
 }: FlowAnalyticsProps) {
+  const tr = useTr();
+  const { t } = useLanguage();
+  const { discreetMode } = usePreferences();
   const [range, setRange] = useState<number>(30);
 
   const points = useMemo(() => {
@@ -53,32 +53,62 @@ export default function FlowAnalytics({
   }, [dailyFlow, range]);
 
   const net = useMemo(() => {
-    return points.reduce((sum, p) => sum + p.net, 0);
+    const total = points.reduce((sum, p) => sum + (Number.isFinite(p.net) ? p.net : 0), 0);
+    // Avoid float drift such as 0.30000000000000004 in the header total.
+    return Math.round(total * 1000) / 1000;
   }, [points]);
+
+  const ranges = [
+    { value: 7, label: t("period_7d") },
+    { value: 30, label: t("period_30d") },
+  ];
+  const eyebrow = tr("flow_eyebrow", { fr: "Performance", ar: "الأداء", en: "Performance" });
+  const rangeLabel = range === 7 ? t("period_7d") : t("period_30d");
+  const change = insight.spendingChange;
+
+  if (points.length === 0) {
+    return (
+      <Card>
+        <CardHeader eyebrow={eyebrow} title={t("flow_analytics_title")} />
+        <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[var(--line-strong)] px-4 py-10 text-center">
+          <BarChart2 className="h-8 w-8 text-[var(--muted)] opacity-50" aria-hidden />
+          <p className="text-sm text-[var(--muted)]">
+            {tr("flow_empty", { fr: "Aucune donnée de flux pour le moment.", ar: "لا توجد بيانات تدفق حالياً.", en: "No cash-flow data yet." })}
+          </p>
+          {onRecordTransaction && (
+            <Button size="sm" onClick={onRecordTransaction}>
+              <Plus className="h-4 w-4" aria-hidden />
+              {tr("flow_record", { fr: "Enregistrer une opération", ar: "تسجيل عملية", en: "Record a transaction" })}
+            </Button>
+          )}
+        </div>
+      </Card>
+    );
+  }
 
   return (
     <Card>
       <CardHeader
-        eyebrow="Performance"
-        title="Analyses de flux"
-        description={`Flux net cumulé des ${range} derniers jours`}
+        eyebrow={eyebrow}
+        title={t("flow_analytics_title")}
+        description={`${t("flow_analytics_subtitle")} · ${rangeLabel}`}
         action={
           <div className="flex flex-col items-end gap-3 sm:flex-row sm:items-center sm:gap-5">
             <Segmented
-              options={RANGES}
+              options={ranges}
               value={range}
               onChange={(v) => setRange(Number(v))}
-              label="Période"
-              className="w-[120px]"
+              label={tr("flow_period", { fr: "Période", ar: "الفترة", en: "Period" })}
+              className="min-w-[160px]"
             />
-            <div className="text-right">
-              <p className="eyebrow !text-[10px]">Profit net</p>
+            <div className="text-end">
+              <p className="eyebrow !text-[10px]">{t("net_balance")} · {rangeLabel}</p>
               <p
                 className={`tabular text-xl font-bold ${
-                  net >= 0 ? "text-[var(--accent)]" : "text-[var(--negative)]"
+                  net >= 0 ? "text-[var(--accent-text)]" : "text-[var(--negative)]"
                 }`}
               >
-                {formatEUR(net, { signed: true })}
+                {discreetMode ? "••••" : formatMoney(net, currency, undefined, { signed: true })}
               </p>
             </div>
           </div>
@@ -86,7 +116,11 @@ export default function FlowAnalytics({
       />
 
       <div className="mt-6">
-        <FlowChart points={points} />
+        <FlowChart
+          points={points}
+          currency={currency}
+          onSelectPoint={(p) => onSelectDate?.(p.date)}
+        />
       </div>
 
       <div className="mt-8 grid gap-6 border-t border-[var(--line)] pt-7 md:grid-cols-2">
@@ -94,37 +128,68 @@ export default function FlowAnalytics({
         <div>
           <h3 className="flex items-center gap-2 text-[15px] font-semibold text-[var(--text)]">
             <PieChart className="h-4 w-4 text-[var(--accent)]" aria-hidden />
-            Répartition des dépenses
+            {tr("flow_breakdown", { fr: "Répartition des dépenses", ar: "توزيع المصاريف", en: "Spending breakdown" })}
           </h3>
+          {breakdown.length === 0 && (
+            <p className="mt-5 rounded-2xl border border-dashed border-[var(--line-strong)] px-4 py-6 text-center text-xs text-[var(--muted)]">
+              {tr("flow_breakdown_empty", { fr: "Aucune dépense à répartir pour le moment.", ar: "لا توجد مصاريف لتوزيعها حالياً.", en: "No spending to break down yet." })}
+            </p>
+          )}
           <ul className="mt-5 space-y-4">
             {breakdown.map((b) => (
               <li key={b.label}>
-                <div className="mb-2 flex justify-between text-[13px]">
-                  <span className="text-[var(--muted)] font-medium">{b.label}</span>
-                  <span className="tabular font-semibold text-[var(--text)]">{b.share} %</span>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[var(--text)]">{b.label}</span>
+                  <span className="tabular font-semibold text-[var(--muted)]">{b.share} %</span>
                 </div>
-                <ProgressBar value={b.share} label={b.label} />
+                <div className="mt-1.5">
+                  <ProgressBar value={b.share} />
+                </div>
               </li>
             ))}
           </ul>
         </div>
 
-        {/* Insight */}
-        <div className="flex flex-col rounded-3xl border border-[var(--line)] bg-[var(--surface-2)] p-6 shadow-xs">
-          <IconTile icon={TrendingUp} tone="accent" />
-          <h3 className="mt-4 text-[17px] font-semibold text-[var(--text)]">{insight.title}</h3>
-          <p className="mt-2 text-[14px] leading-relaxed text-[var(--muted)]">
-            Félicitations ! Vos dépenses ont diminué de{" "}
-            <b className="text-[var(--accent)] font-semibold">{Math.abs(insight.spendingChange)} %</b> par rapport au mois dernier.
-            Vous êtes sur la voie d’une croissance patrimoniale exceptionnelle.
-          </p>
-          <button
-            type="button"
-            onClick={onViewReport}
-            className="mt-auto inline-flex items-center gap-2 pt-5 text-[13px] font-semibold text-[var(--accent-text)] hover:text-[var(--accent)] hover:underline cursor-pointer"
-          >
-            Voir le rapport détaillé <ArrowRight className="h-4 w-4" />
-          </button>
+        {/* Insight card */}
+        <div className="flex flex-col justify-between rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/60 p-5">
+          <div>
+            <p className="text-xs font-medium text-[var(--accent-text)]">
+              {insight.title ?? tr("flow_insight_title", { fr: "Insight", ar: "رؤية مالية", en: "Insight" })}
+            </p>
+            <p className="mt-2 text-base font-semibold text-[var(--text)]">
+              {change === 0
+                ? tr("flow_insight_stable_title", { fr: "Stable / Référence", ar: "مستقر / خط الأساس", en: "Stable / Baseline" })
+                : change < 0
+                ? tr("flow_insight_down_title", { fr: "Optimisation réussie", ar: "تحسن ملحوظ", en: "Nicely optimised" })
+                : tr("flow_insight_up_title", { fr: "Dépenses en hausse", ar: "المصاريف في ارتفاع", en: "Spending is up" })}
+            </p>
+            <p className="mt-1 text-xs text-[var(--muted)]">
+              {change === 0 ? (
+                tr("flow_insight_stable_body", {
+                  fr: "Aucune variation de vos dépenses à signaler par rapport à la période précédente.",
+                  ar: "لا يوجد تغيّر في مصاريفك مقارنة بالفترة السابقة.",
+                  en: "No change in your spending to report against the previous period.",
+                })
+              ) : (
+                <>
+                  {change < 0
+                    ? tr("flow_insight_down_body", { fr: "Baisse des dépenses par rapport à la période précédente :", ar: "انخفاض المصاريف مقارنة بالفترة السابقة:", en: "Spending down versus the previous period:" })
+                    : tr("flow_insight_up_body", { fr: "Hausse des dépenses par rapport à la période précédente :", ar: "ارتفاع المصاريف مقارنة بالفترة السابقة:", en: "Spending up versus the previous period:" })}{" "}
+                  <bdi className="tabular font-semibold text-[var(--text)]">{Math.abs(change)} %</bdi>
+                </>
+              )}
+            </p>
+          </div>
+          {onViewReport && (
+            <button
+              type="button"
+              onClick={onViewReport}
+              className="mt-5 flex items-center justify-between rounded-xl bg-[var(--surface)] px-4 py-3 text-xs font-semibold text-[var(--text)] transition hover:bg-[var(--line)]"
+            >
+              <span>{tr("flow_report", { fr: "Voir le rapport financier complet", ar: "عرض التقرير المالي الكامل", en: "View the full financial report" })}</span>
+              <ArrowRight className="h-4 w-4 text-[var(--accent)] rtl:rotate-180" />
+            </button>
+          )}
         </div>
       </div>
     </Card>

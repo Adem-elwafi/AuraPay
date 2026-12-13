@@ -1,17 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDownLeft, Send, X, History, Minus, Plus, ChevronDown, ChevronUp, BarChart2 } from "lucide-react";
 import axios from "axios";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import Button from "../components/ui/Button";
 import BottomSheet from "../components/ui/BottomSheet";
-import { formatLongDate } from "../lib/format";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
-import { getTransactionHistory } from "../services/transaction.service";
-import { getDashboardChart, getDashboardStats } from "../services/analytics.service";
+import { getTransactionHistory, undoTransaction } from "../services/transaction.service";
+import { getDashboardChart, getDashboardStats, isTransactionInflow } from "../services/analytics.service";
 import type { ChartDataPoint, DashboardStatsResponse, DisplayTransaction, TransactionResponse } from "../api/types";
-import { db, type LocalTransaction } from "../lib/db";
+import { db, getCurrentOwnerId, type LocalTransaction } from "../lib/db";
+import { DEMO_CONTACTS } from "../lib/demoData";
+import { addMoney, getCurrencyDecimals, subMoney } from "../lib/money";
+import type { Translations } from "../lib/i18n";
+import { usePreferences } from "../context/PreferencesContext";
+import { useToast } from "../context/ToastContext";
+import { useTr } from "../components/useTr";
+import { isDemoSession } from "../components/appEvents";
+import { TransactionUndoToast } from "../components/ui/TransactionUndoToast";
+import { DayDetailsModal } from "../components/DayDetailsModal";
 import {
   BalancePanel,
   FlowAnalytics,
@@ -21,13 +29,27 @@ import {
   type SpendingCategory,
   StatCards,
   type StatItem,
-  UpgradeCard,
+  BudgetHealthCard,
 } from "../features/dashboard";
 import TransactionsList from "../components/TransactionsList";
 import { scrollToAnchor } from "../lib/scrollToAnchor";
 
 /** A local entry is considered already applied server-side if a matching server transaction exists close in time. */
 const DEDUPE_WINDOW_MS = 10 * 60 * 1000;
+
+/** Translation keys for categories that are not (or no longer) in the user's preferences. */
+const CATEGORY_KEYS: Record<string, keyof Translations> = {
+  ALIMENTATION: "cat_food",
+  CAFE: "cat_cafe",
+  LOGEMENT: "cat_housing",
+  FACTURES: "cat_bills",
+  TRANSPORT: "cat_transport",
+  SANTE: "cat_health",
+  LOISIRS: "cat_leisure",
+  SHOPPING: "cat_shopping",
+  REVENUS: "cat_revenues",
+  AUTRE: "cat_other",
+};
 
 const mergeWithPending = (
   serverTxs: TransactionResponse[],
@@ -75,15 +97,29 @@ const mergeWithPending = (
 
 export default function DashboardPage() {
   const { user, wallet, loading: sessionLoading, logout, refreshUserData } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const tr = useTr();
+  const { monthlyBudget, alertThreshold, currency, categories, discreetMode } = usePreferences();
+  const { showToast } = useToast();
   const location = useLocation();
 
   const [transactions, setTransactions] = useState<TransactionResponse[]>([]);
   // Offline entries stored in IndexedDB and not yet synchronised (reactive)
-  const pendingLocalTxs = useLiveQuery(
-    () => db.transactions.where("syncStatus").notEqual("synced").toArray(),
-    [],
+  const ownerId = getCurrentOwnerId();
+  const pendingRows = useLiveQuery(
+    () =>
+      db.transactions
+        .where("ownerId")
+        .equals(ownerId)
+        .filter((tx) => tx.syncStatus !== "synced")
+        .toArray(),
+    [ownerId],
     [] as LocalTransaction[]
+  );
+  // useLiveQuery keeps its previous result while re-querying, so re-check the owner here
+  const pendingLocalTxs = useMemo(
+    () => pendingRows.filter((tx) => tx.ownerId === ownerId),
+    [pendingRows, ownerId]
   );
   const displayedTransactions = useMemo(
     () => mergeWithPending(transactions, pendingLocalTxs, wallet?.accountNumber),
@@ -94,7 +130,9 @@ export default function DashboardPage() {
   const [dashboardStats, setDashboardStats] = useState<DashboardStatsResponse | null>(null);
   const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+  const [analyticsFailed, setAnalyticsFailed] = useState(false);
+  const [pendingUndoTx, setPendingUndoTx] = useState<TransactionResponse | null>(null);
+  const [selectedDayForDetails, setSelectedDayForDetails] = useState<string | null>(null);
 
   // Modals state
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
@@ -123,10 +161,20 @@ export default function DashboardPage() {
   // Hash navigation (BottomNav / Navbar): open the mobile analytics accordion, then scroll to the visible section
   useEffect(() => {
     if (!location.hash) return;
-    if (location.hash === "#analytics") setMobileAnalyticsOpen(true);
+    if (location.hash === "#analytics") queueMicrotask(() => setMobileAnalyticsOpen(true));
     const id = window.setTimeout(() => scrollToAnchor(location.hash), 60);
     return () => window.clearTimeout(id);
   }, [location.hash, location.key]);
+
+  // Escape closes History Modal
+  useEffect(() => {
+    if (!isHistoryModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsHistoryModalOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isHistoryModalOpen]);
 
   const firstName = useMemo(() => {
     if (user?.fullName?.trim()) {
@@ -135,10 +183,16 @@ export default function DashboardPage() {
     return user?.username || "";
   }, [user]);
 
-  const greeting = useMemo(() => {
-    const h = new Date().getHours();
-    return h < 18 ? t('greeting_morning') : t('greeting_evening');
-  }, [t]);
+  const periodLabel = useMemo(() => {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    const locale = language === "ar" ? "ar-TN" : language === "en" ? "en-US" : "fr-TN";
+    const fmt = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" });
+    return typeof fmt.formatRange === "function"
+      ? fmt.formatRange(start, end)
+      : `${new Intl.DateTimeFormat(locale, { day: "numeric" }).format(start)} – ${fmt.format(end)}`;
+  }, [language]);
 
   const loadData = useCallback(async () => {
     setTxLoading(true);
@@ -168,7 +222,7 @@ export default function DashboardPage() {
 
   const loadAnalytics = useCallback(async () => {
     setAnalyticsLoading(true);
-    setAnalyticsError(null);
+    setAnalyticsFailed(false);
 
     try {
       const [statsData, chartSeries] = await Promise.all([
@@ -177,7 +231,7 @@ export default function DashboardPage() {
       ]);
 
       setDashboardStats(statsData);
-      setChartData(chartSeries);
+      setChartData(Array.isArray(chartSeries) ? chartSeries : []);
     } catch (err: unknown) {
       if (axios.isAxiosError(err) && err.response?.status === 401) {
         if (localStorage.getItem('token') !== 'sw-demo-session') {
@@ -186,7 +240,7 @@ export default function DashboardPage() {
         }
       }
       if (localStorage.getItem('token') !== 'sw-demo-session') {
-        setAnalyticsError("Impossible de charger les analyses financières.");
+        setAnalyticsFailed(true);
       }
     } finally {
       setAnalyticsLoading(false);
@@ -211,10 +265,13 @@ export default function DashboardPage() {
     return () => window.removeEventListener('vaultis-tx-updated', handleTxUpdate);
   }, [loadData, loadAnalytics, refreshUserData]);
 
-  const handleTransactionSuccess = useCallback(() => {
+  const handleTransactionSuccess = useCallback((tx?: TransactionResponse) => {
     void loadData();
     void loadAnalytics();
     void refreshUserData().catch(() => undefined);
+    if (tx && tx.id) {
+      setPendingUndoTx(tx);
+    }
     if (actionModal.open) {
       setTimeout(() => {
         setActionModal({ open: false, mode: "deposit" });
@@ -222,112 +279,157 @@ export default function DashboardPage() {
     }
   }, [loadData, loadAnalytics, refreshUserData, actionModal.open]);
 
-  // Transform chart series and fallback to realistic 30-day flow
-  const dailyFlowPoints = useMemo<FlowPoint[]>(() => {
-    if (chartData && chartData.length > 0) {
-      return chartData.map((p) => ({
-        date: p.label,
-        net: Number(p.amount) || 0,
-      }));
-    }
+  const handleUndo = useCallback(async (tx: TransactionResponse) => {
+    await undoTransaction(tx.id);
+    await loadData();
+    await loadAnalytics();
+    await refreshUserData().catch(() => undefined);
+    showToast({
+      type: "success",
+      message: tr("undo_success", { fr: "Opération annulée.", ar: "تم إلغاء العملية.", en: "Transaction undone." }),
+    });
+  }, [loadData, loadAnalytics, refreshUserData, showToast, tr]);
 
-    const DAY = 86_400_000;
-    const today = new Date();
-    // Benchmark curve rising smoothly to +1 199,40 €
-    const DAILY_NET = [
-      12.5, 15.0, 10.2, 18.4, 14.1, 16.8, 22.0, 19.5, 25.1, 21.0,
-      28.3, 24.5, 31.0, 29.2, 35.4, 32.1, 38.0, 36.5, 42.0, 45.2,
-      48.0, 52.3, 56.1, 61.2, 65.4, 72.0, 78.5, 84.1, 92.5, 72.5,
-    ];
-    return DAILY_NET.map((net, i) => ({
-      date: new Date(today.getTime() - (DAILY_NET.length - 1 - i) * DAY).toISOString(),
-      net,
-    }));
-  }, [chartData]);
+  // One entry per day. When the backend omits the daily fields, they are derived from the
+  // cumulative balance; the first day is rebuilt from that day's transactions.
+  const dailySeries = useMemo(() => {
+    if (chartData.length === 0) return [];
+    const decimals = getCurrencyDecimals(currency);
+    const firstDay = (chartData[0]?.date || "").slice(0, 10);
+    const firstDayNet = transactions.reduce((sum, tx) => {
+      const d = new Date(tx.timestamp);
+      if (isNaN(d.getTime())) return sum;
+      const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      if (ymd !== firstDay) return sum;
+      const amt = Math.abs(Number(tx.amount) || 0);
+      return isTransactionInflow(tx, wallet?.accountNumber)
+        ? addMoney(sum, amt, decimals)
+        : subMoney(sum, amt, decimals);
+    }, 0);
 
-  // Spending categories computed dynamically from debit transactions
-  const spendingBreakdown = useMemo<SpendingCategory[]>(() => {
-    const safeTxs = Array.isArray(transactions) ? transactions : [];
-    const debits = safeTxs.filter((t) => t.type === "DEBIT");
-    if (debits.length === 0) {
-      return [];
-    }
-    const catTotals = new Map<string, number>();
-    let totalSpent = 0;
-    debits.forEach((d) => {
-      const cat = d.category || "AUTRE";
-      const amt = Number(d.amount) || 0;
-      catTotals.set(cat, (catTotals.get(cat) || 0) + amt);
-      totalSpent += amt;
+    return chartData.map((p, i) => {
+      const balance = Number(p.amount) || 0;
+      const delta = i > 0 ? subMoney(balance, Number(chartData[i - 1].amount) || 0, decimals) : firstDayNet;
+      const net = p.dailyNet ?? delta;
+      return {
+        date: p.date || p.label || "",
+        balance,
+        net,
+        inflow: p.dailyInflow ?? Math.max(0, net),
+        outflow: p.dailyOutflow ?? Math.max(0, -net),
+      };
+    });
+  }, [chartData, transactions, wallet, currency]);
+
+  const dailyFlowPoints = useMemo<FlowPoint[]>(
+    () => dailySeries.map(({ date, net, balance }) => ({ date, net, balance })),
+    [dailySeries]
+  );
+
+  // Outflows only: incoming Spring P2P transfers are DEBIT rows but are not spending.
+  const { spendingBreakdown, topCategory } = useMemo(() => {
+    const decimals = getCurrencyDecimals(currency);
+    const now = new Date();
+
+    const labelFor = (id: string): string => {
+      const category = categories.find((c) => c.id === id);
+      if (category) {
+        return language === "ar" ? category.nameAr : language === "en" ? category.nameEn : category.nameFr;
+      }
+      const key = CATEGORY_KEYS[id];
+      return key ? t(key) : id;
+    };
+
+    const totalsByLabel = (rows: TransactionResponse[]) => {
+      const totals = new Map<string, number>();
+      let total = 0;
+      rows.forEach((tx) => {
+        const amt = Math.abs(Number(tx.amount) || 0);
+        // "REVENUS" is an income tag; on an outflow it only means "uncategorised"
+        const id = !tx.category || tx.category === "REVENUS" ? "AUTRE" : tx.category;
+        const label = labelFor(id);
+        totals.set(label, addMoney(totals.get(label) ?? 0, amt, decimals));
+        total = addMoney(total, amt, decimals);
+      });
+      return Array.from(totals, ([label, amount]) => ({
+        label,
+        amount,
+        share: total > 0 ? Math.round((amount / total) * 100) : 0,
+      })).sort((a, b) => b.amount - a.amount);
+    };
+
+    const outflows = transactions.filter((tx) => !isTransactionInflow(tx, wallet?.accountNumber));
+    const thisMonth = outflows.filter((tx) => {
+      const d = new Date(tx.timestamp);
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
     });
 
-    if (totalSpent === 0) return [];
+    return {
+      spendingBreakdown: totalsByLabel(outflows).filter((c) => c.amount > 0) as SpendingCategory[],
+      topCategory: totalsByLabel(thisMonth).find((c) => c.amount > 0) ?? null,
+    };
+  }, [transactions, wallet, categories, language, currency, t]);
 
-    return Array.from(catTotals.entries()).map(([cat, amt]) => ({
-      label: cat,
-      share: Math.round((amt / totalSpent) * 100),
-    }));
-  }, [transactions]);
-
-  // Stat items with real values, trends and sparkline curves
+  // Stat items with real values, trends and daily sparkline curves
   const statItems = useMemo<StatItem[]>(() => {
-    const safeChart = Array.isArray(chartData) ? chartData : [];
-    const chartSeries = safeChart.map((p) => Number(p.amount)).filter((n) => !isNaN(n));
-    const revenuesTrend = chartSeries.length >= 2 ? chartSeries : [0, 0];
-    const expensesTrend =
-      chartSeries.length >= 2
-        ? chartSeries.map((v) => Math.max(0, v * 0.5))
-        : [0, 0];
-    const savingsTrend =
-      chartSeries.length >= 2
-        ? chartSeries.map((v) => Math.max(0, v * 0.5))
-        : [0, 0];
-
-    const revVal = dashboardStats?.totalRevenues ?? 0;
-    const expVal = dashboardStats?.totalExpenses ?? 0;
-    const savVal = dashboardStats?.totalSavings ?? 0;
+    const series = (pick: (d: (typeof dailySeries)[number]) => number) =>
+      dailySeries.length >= 2 ? dailySeries.map(pick) : [0, 0];
 
     return [
       {
         key: "income",
         label: t('revenues_month'),
-        value: revVal,
+        value: dashboardStats?.totalRevenues ?? 0,
         delta: dashboardStats?.revenuesTrend ?? 0,
-        trend: revenuesTrend,
+        trend: series((d) => d.inflow),
       },
       {
         key: "spending",
         label: t('spending'),
-        value: expVal,
+        value: dashboardStats?.totalExpenses ?? 0,
         delta: dashboardStats?.expensesTrend ?? 0,
-        trend: expensesTrend,
+        trend: series((d) => d.outflow),
       },
       {
         key: "savings",
         label: t('savings'),
-        value: savVal,
+        value: dashboardStats?.totalSavings ?? 0,
         delta: dashboardStats?.savingsTrend ?? 0,
-        trend: savingsTrend,
+        trend: series((d) => d.net),
       },
     ];
-  }, [dashboardStats, chartData, t]);
+  }, [dashboardStats, dailySeries, t]);
 
   // Quick contacts extracted from real transactions
   const quickContacts = useMemo(() => {
     const contactsMap = new Map<string, { id: string; name: string; walletId: string }>();
+    const normalizeAcc = (v?: string | null) => (v ?? "").replace(/\s+/g, "").toUpperCase();
+    const myAcc = normalizeAcc(wallet?.accountNumber);
 
     transactions.forEach((tx) => {
-      const isCredit = wallet?.accountNumber
-        ? tx.recipientAccountNumber === wallet.accountNumber
-        : tx.type === "CREDIT";
+      const isCredit = isTransactionInflow(tx, wallet?.accountNumber);
       const targetId = isCredit ? tx.senderAccountNumber : tx.recipientAccountNumber;
+      const normTarget = normalizeAcc(targetId);
 
-      if (targetId && targetId !== wallet?.accountNumber && !contactsMap.has(targetId)) {
-        const cleanName =
-          tx.description && !tx.description.toLowerCase().includes("virement")
-            ? tx.description
-            : `Contact ${targetId.slice(-4)}`;
-        contactsMap.set(targetId, {
+      if (targetId && normTarget !== myAcc && !contactsMap.has(normTarget)) {
+        const known = DEMO_CONTACTS.find((c) => normalizeAcc(c.accountNumber) === normTarget);
+        let cleanName = known?.name ?? "";
+
+        if (!cleanName && tx.description) {
+          const stripped = tx.description
+            .replace(/^(virement\s+(vers|reçu\s+de|de|à|pour)|transfer\s+(to|from)|remboursement)\s+/i, "")
+            .split(/\s+[—–-]\s+/)[0]
+            .trim();
+          if (stripped && stripped.length >= 2) {
+            cleanName = stripped;
+          }
+        }
+
+        if (!cleanName) {
+          cleanName = `SW-…${normTarget.slice(-4)}`;
+        }
+
+        contactsMap.set(normTarget, {
           id: `c-${tx.id}`,
           name: cleanName,
           walletId: targetId,
@@ -336,7 +438,13 @@ export default function DashboardPage() {
     });
 
     return Array.from(contactsMap.values()).slice(0, 3);
-  }, [transactions, wallet?.accountNumber]);
+  }, [transactions, wallet]);
+
+  const errorMessage =
+    error ??
+    (analyticsFailed
+      ? tr("analytics_load_failed", { fr: "Impossible de charger les analyses financières.", ar: "تعذر تحميل التحليلات المالية.", en: "Could not load your financial analytics." })
+      : null);
 
   if (sessionLoading || ((txLoading || analyticsLoading) && displayedTransactions.length === 0 && !dashboardStats)) {
     return (
@@ -344,7 +452,7 @@ export default function DashboardPage() {
         <div className="flex flex-col items-center gap-4">
           <div className="h-12 w-12 animate-spin rounded-full border-4 border-[var(--accent-20)] border-t-[var(--accent)]" />
           <p className="eyebrow !text-xs tracking-[0.3em] text-[var(--muted)]">
-            Initialisation de votre espace Elite...
+            {tr("dashboard_init", { fr: "Initialisation de votre espace Elite...", ar: "جارٍ تجهيز فضائك...", en: "Setting up your Elite space..." })}
           </p>
         </div>
       </div>
@@ -353,30 +461,47 @@ export default function DashboardPage() {
 
   return (
     <div className="relative text-[var(--text)]">
+      {isDemoSession() && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-4 py-2.5">
+          <div className="min-w-0 text-start">
+            <p className="text-xs font-semibold text-[var(--text)]">{t('demo_banner_title')}</p>
+            <p className="text-xs text-[var(--muted)]">{t('demo_banner_subtitle')}</p>
+          </div>
+          <Link
+            to="/settings"
+            className="shrink-0 rounded-lg border border-amber-500/30 px-3 py-1 text-xs font-medium text-[var(--text)] transition hover:bg-amber-500/15"
+          >
+            {t('nav_settings')}
+          </Link>
+        </div>
+      )}
+
       {/* Error Banner */}
-      {(error || analyticsError) && (
-        <div className="mb-6 flex items-center justify-between rounded-2xl border border-[rgba(251,113,133,0.3)] bg-[var(--negative-15)] px-4 py-3 text-sm text-[var(--negative)]">
-          <span>{error || analyticsError}</span>
+      {errorMessage && (
+        <div className="mb-5 flex items-center justify-between rounded-xl border border-rose-500/30 bg-[var(--negative-15)] px-4 py-3 text-sm text-[var(--negative)]">
+          <span>{errorMessage}</span>
           <button
             onClick={() => {
               setError(null);
-              setAnalyticsError(null);
+              setAnalyticsFailed(false);
             }}
             className="text-xs font-semibold hover:underline cursor-pointer"
           >
-            Fermer
+            {t('close')}
           </button>
         </div>
       )}
 
-      {/* Header Greeting + Action Buttons */}
-      <div className="sw-rise flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+      {/* Period Header + Action Buttons */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="eyebrow first-letter:uppercase text-[var(--muted)]">{formatLongDate(new Date())}</p>
-          <h1 className="font-display mt-2 text-3xl leading-tight text-[var(--text)] sm:text-5xl">
-            {greeting},{" "}
-            <span className="italic text-[var(--accent)]">{firstName}</span>
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text)] sm:text-[26px]">
+            {t('nav_dashboard')}
           </h1>
+          <p className="tabular mt-1 text-xs text-[var(--muted)]">
+            {periodLabel}
+            {firstName ? ` · ${firstName}` : ""}
+          </p>
         </div>
         {/* Desktop Header Action Buttons */}
         <div className="hidden sm:flex gap-2.5">
@@ -392,28 +517,24 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* 2. Mobile Action Pills: [ ➖ Saisir Dépense ] & [ ➕ Saisir Entrée ] */}
+      {/* 2. Mobile Action Pills: [ ➖ Add Expense ] & [ ➕ Add Income ] */}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:hidden">
         <button
           type="button"
           onClick={() => setActionModal({ open: true, mode: "expense" })}
-          className="flex items-center justify-center gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 py-3 px-4 text-xs font-bold text-rose-300 shadow-sm active:scale-98 transition cursor-pointer hover:bg-rose-500/20"
+          className="flex items-center justify-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 py-2.5 px-4 text-xs font-semibold text-rose-700 dark:text-rose-300 active:scale-98 transition cursor-pointer hover:bg-rose-500/15"
         >
-          <div className="grid h-6 w-6 place-items-center rounded-full bg-rose-500/20 text-rose-300">
-            <Minus className="h-3.5 w-3.5" />
-          </div>
-          <span>Saisir Dépense</span>
+          <Minus className="h-3.5 w-3.5" aria-hidden />
+          <span>{tr("pill_expense", { fr: "Saisir Dépense", ar: "إضافة مصروف", en: "Add Expense" })}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActionModal({ open: true, mode: "deposit" })}
-          className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 py-3 px-4 text-xs font-bold text-emerald-300 shadow-sm active:scale-98 transition cursor-pointer hover:bg-emerald-500/20"
+          className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 py-2.5 px-4 text-xs font-semibold text-emerald-700 dark:text-emerald-300 active:scale-98 transition cursor-pointer hover:bg-emerald-500/15"
         >
-          <div className="grid h-6 w-6 place-items-center rounded-full bg-emerald-500/20 text-emerald-300">
-            <Plus className="h-3.5 w-3.5" />
-          </div>
-          <span>Saisir Entrée</span>
+          <Plus className="h-3.5 w-3.5" aria-hidden />
+          <span>{tr("pill_income", { fr: "Saisir Entrée", ar: "إضافة دخل", en: "Add Income" })}</span>
         </button>
       </div>
 
@@ -426,7 +547,7 @@ export default function DashboardPage() {
             <BalancePanel
               wallet={wallet}
               holder={firstName}
-              monthlyLimit={5000}
+              monthlyLimit={monthlyBudget}
               monthlySpent={dashboardStats?.totalExpenses ?? 0}
               onDepositClick={() => setActionModal({ open: true, mode: "deposit" })}
               onWithdrawClick={() => setActionModal({ open: true, mode: "expense" })}
@@ -462,7 +583,7 @@ export default function DashboardPage() {
               >
                 <div className="flex items-center gap-2.5">
                   <BarChart2 className="h-4 w-4 text-[var(--accent)]" />
-                  <span>Graphiques & Analyse des Dépenses</span>
+                  <span>{tr("analytics_accordion", { fr: "Graphiques & Analyse des Dépenses", ar: "الرسوم البيانية وتحليل المصاريف", en: "Charts & Spending Analysis" })}</span>
                 </div>
                 {mobileAnalyticsOpen ? (
                   <ChevronUp className="h-4 w-4 text-[var(--muted)]" />
@@ -476,9 +597,12 @@ export default function DashboardPage() {
               <FlowAnalytics
                 dailyFlow={dailyFlowPoints}
                 breakdown={spendingBreakdown}
+                currency={currency}
+                onRecordTransaction={() => setActionModal({ open: true, mode: "expense" })}
+                onSelectDate={(d) => setSelectedDayForDetails(d)}
                 insight={{
-                  title: "Insight Elite",
-                  spendingChange: dashboardStats?.expensesTrend ?? -100,
+                  title: tr("flow_insight_title", { fr: "Insight Elite", ar: "رؤية مالية", en: "Elite Insight" }),
+                  spendingChange: dashboardStats?.expensesTrend ?? 0,
                 }}
                 onViewReport={() => setIsHistoryModalOpen(true)}
               />
@@ -486,11 +610,22 @@ export default function DashboardPage() {
           </section>
         </div>
 
-        {/* Aside Column (4 cols, visible on desktop / large screen): QuickTransfer → RecentActivity → UpgradeCard */}
+        {/* Aside Column (4 cols, visible on desktop / large screen): BudgetHealthCard → QuickTransfer → RecentActivity */}
         <aside
           className="min-w-0 space-y-6 lg:col-span-4"
-          aria-label="Actions rapides et flux"
+          aria-label={tr("aside_label", { fr: "Actions rapides et flux", ar: "الإجراءات السريعة والنشاط", en: "Quick actions and activity" })}
         >
+          <section>
+            <BudgetHealthCard
+              monthlySpent={dashboardStats?.totalExpenses ?? 0}
+              monthlyBudget={monthlyBudget}
+              alertThreshold={alertThreshold}
+              currency={currency}
+              topCategory={topCategory}
+              discreetMode={discreetMode}
+            />
+          </section>
+
           <section id="virement" className="hidden lg:block">
             <QuickTransfer
               balance={wallet?.balance}
@@ -508,22 +643,30 @@ export default function DashboardPage() {
             />
           </section>
 
-          <section>
-            <UpgradeCard />
-          </section>
         </aside>
       </div>
 
       {/* History Modal ("Tout voir") */}
       {isHistoryModalOpen && (
-        <div className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-black/60 backdrop-blur-md p-4">
-          <div className="relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-[28px] border border-[var(--line-strong)] bg-[var(--surface)] p-6 shadow-2xl sm:p-7 text-[var(--text)]">
-            <div className="sticky top-0 z-10 -mx-6 -mt-6 mb-6 flex items-center justify-between border-b border-[var(--line)] bg-[var(--surface)] px-6 py-4 backdrop-blur-xl sm:-mx-7 sm:-mt-7 sm:px-7">
+        <div
+          className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsHistoryModalOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('history_title')}
+            className="relative flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-[28px] border border-[var(--line-strong)] bg-[var(--surface-overlay)] shadow-2xl text-[var(--text)]"
+          >
+            <div className="flex shrink-0 items-center justify-between border-b border-[var(--line)] bg-[var(--surface-overlay)] px-6 py-4 sm:px-7">
               <h3 className="flex items-center gap-2 text-xl font-bold text-[var(--text)]">
                 <History className="h-5 w-5 text-[var(--accent)]" />
                 {t('history_title')}
               </h3>
               <button
+                type="button"
                 onClick={() => setIsHistoryModalOpen(false)}
                 className="grid h-8 w-8 place-items-center rounded-xl border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)] cursor-pointer"
                 aria-label={t('close')}
@@ -532,11 +675,13 @@ export default function DashboardPage() {
               </button>
             </div>
 
-            <TransactionsList
-              transactions={displayedTransactions}
-              currentAccountNumber={wallet?.accountNumber}
-              showControls={true}
-            />
+            <div className="custom-scrollbar flex-1 overflow-y-auto p-6 sm:p-7">
+              <TransactionsList
+                transactions={displayedTransactions}
+                currentAccountNumber={wallet?.accountNumber}
+                showControls={true}
+              />
+            </div>
           </div>
         </div>
       )}
@@ -561,6 +706,37 @@ export default function DashboardPage() {
           onTransferSuccess={handleTransactionSuccess}
         />
       </BottomSheet>
+
+      {/* Day Details Modal on Chart Click */}
+      <DayDetailsModal
+        isOpen={Boolean(selectedDayForDetails)}
+        onClose={() => setSelectedDayForDetails(null)}
+        dateStr={selectedDayForDetails}
+        transactions={displayedTransactions}
+        currentAccountNumber={wallet?.accountNumber}
+        onUndoTransaction={async (tx) => {
+          try {
+            await handleUndo(tx);
+            setSelectedDayForDetails(null);
+          } catch (err) {
+            console.error("Failed to undo transaction:", err);
+            showToast({
+              type: "error",
+              message: tr("undo_failed", { fr: "Impossible d'annuler l'opération.", ar: "تعذر إلغاء العملية.", en: "Could not undo the transaction." }),
+            });
+          }
+        }}
+      />
+
+      {/* Real-time Undo Toast */}
+      {pendingUndoTx && (
+        <TransactionUndoToast
+          transaction={pendingUndoTx}
+          durationSeconds={7}
+          onUndo={handleUndo}
+          onDismiss={() => setPendingUndoTx(null)}
+        />
+      )}
     </div>
   );
 }

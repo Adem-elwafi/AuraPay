@@ -27,14 +27,14 @@ const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextFiel
   return (
     <div className={className}>
       {label && (
-        <label htmlFor={inputId} className="mb-1 block text-xs font-semibold text-slate-600 dark:text-[var(--muted)]">
+        <label htmlFor={inputId} className="mb-1 block text-xs font-semibold text-[var(--muted)]">
           {label}
         </label>
       )}
       <div
         className={cn(
-          "group flex h-11 items-center gap-2.5 rounded-xl border bg-[var(--surface-2)] px-3.5 transition shadow-xs",
-          "focus-within:border-[var(--accent)] focus-within:shadow-[0_0_0_3px_var(--accent-15)]",
+          "group flex h-11 items-center gap-2.5 rounded-xl border bg-[var(--surface-2)] px-3.5 transition",
+          "focus-within:border-[var(--accent)] focus-within:bg-[var(--surface)]",
           error ? "border-rose-400" : "border-[var(--line)]",
           containerClassName
         )}

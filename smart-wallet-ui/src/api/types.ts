@@ -4,9 +4,11 @@ export interface AuthResponse {
 }
 
 export interface Wallet {
+    id?: number | string;
     accountNumber: string;
     balance: number;
     currency: string;
+    active?: boolean;
 }
 
 export type WalletResponse = Wallet;
@@ -17,19 +19,33 @@ export interface TransferRequest {
     recipientAccountNumber: string;
     amount: number;
     description: string;
+    timestamp?: string;
 }
 
-export type TransactionCategory = 'ALIMENTATION' | 'TRANSPORT' | 'LOISIRS' | 'SHOPPING' | 'REVENUS' | 'AUTRE';
+export type TransactionCategory =
+    | 'ALIMENTATION'
+    | 'CAFE'
+    | 'LOGEMENT'
+    | 'FACTURES'
+    | 'TRANSPORT'
+    | 'SANTE'
+    | 'LOISIRS'
+    | 'SHOPPING'
+    | 'REVENUS'
+    | 'AUTRE'
+    | (string & {});
 
 export interface ExpenseRequest {
     amount: number;
     category: TransactionCategory;
     description: string;
+    timestamp?: string;
 }
 
 export interface DepositRequest {
     amount: number;
     description?: string;
+    timestamp?: string;
 }
 
 export interface TransactionResponse {
@@ -58,6 +74,10 @@ export interface DashboardStatsResponse {
 export interface ChartDataPoint {
     label: string;
     amount: number;
+    date?: string;
+    dailyInflow?: number;
+    dailyOutflow?: number;
+    dailyNet?: number;
 }
 
 export interface ApiError {
@@ -66,6 +86,7 @@ export interface ApiError {
 
 // Miroir de ProfileResponse : le backend n'expose pas l'id utilisateur
 export interface Profile {
+    id?: number | string;
     username: string;
     email: string;
     fullName?: string | null;

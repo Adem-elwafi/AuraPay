@@ -18,11 +18,18 @@ export default function AuraBackground({ variant = "app", className }: AuraBackg
   const isLanding = variant === "landing";
   const showOrbits = isAuth || isLanding;
 
+  if (variant === "app") {
+    return (
+      <div
+        aria-hidden
+        className={cn("pointer-events-none fixed inset-0 -z-10 bg-[var(--bg)]", className)}
+      />
+    );
+  }
+
   const radial1 = isAuth
     ? "radial-gradient(65% 55% at 30% 25%, rgba(16, 185, 129, 0.12), transparent 70%)"
-    : isLanding
-    ? "radial-gradient(75% 55% at 50% 15%, var(--aura-1), transparent 70%)"
-    : "radial-gradient(70% 40% at 50% -5%, rgba(16, 185, 129, 0.08), transparent 70%)";
+    : "radial-gradient(75% 55% at 50% 15%, var(--aura-1), transparent 70%)";
 
   return (
     <div aria-hidden className={cn("pointer-events-none fixed inset-0 -z-10 overflow-hidden", className)}>

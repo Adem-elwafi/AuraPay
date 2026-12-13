@@ -1,6 +1,7 @@
+@import url("https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Playfair+Display:wght@700;800&display=swap");
 @import "tailwindcss";
 
-@import url("https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Playfair+Display:wght@700;800&display=swap");
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *, [data-theme=gold], [data-theme=gold] *));
 
 /* ------------------------------------------------------------------
    Design tokens — Crisp White & Emerald Luxe (default, emerald & light)
@@ -26,21 +27,22 @@
   --aura-1: rgba(16, 185, 129, 0.15);
   --aura-2: rgba(52, 211, 153, 0.08);
 
-  --bg: #ffffff;
-  --bg-2: #f8fafc;
+  --bg: #f8fafc;
+  --bg-2: #f1f5f9;
   --surface: #ffffff;
   --surface-1: #ffffff; /* opaque sheet / modal surface (BottomSheet, reset modal, PWA banner) */
   --surface-2: #f1f5f9;
+  --surface-overlay: #ffffff; /* command palette, sync drawer */
   --surface-3: #e2e8f0;
-  --line: rgba(16, 185, 129, 0.15);
-  --line-strong: rgba(16, 185, 129, 0.3);
+  --line: rgba(15, 23, 42, 0.09);
+  --line-strong: rgba(15, 23, 42, 0.16);
 
   --text: #0f172a;
   --muted: #64748b;
   --subtle: #94a3b8;
 
   --fg: #0f172a;
-  --border: rgba(16, 185, 129, 0.15);
+  --border: rgba(15, 23, 42, 0.09);
 
   --positive: #059669;
   --negative: #e11d48;
@@ -73,21 +75,22 @@
   --aura-1: rgba(16, 185, 129, 0.08);
   --aura-2: rgba(52, 211, 153, 0.05);
 
-  --bg: #070A09;
-  --bg-2: #0A0F0D;
-  --surface: #0D1612;
-  --surface-1: #0F1914; /* between --surface and --surface-2, always opaque */
-  --surface-2: #131F1A;
-  --surface-3: #182822;
-  --line: rgba(255, 255, 255, 0.07);
-  --line-strong: rgba(16, 185, 129, 0.22);
+  --bg: #090b0a;
+  --bg-2: #0d100e;
+  --surface: #111513;
+  --surface-1: #141916; /* between --surface and --surface-2, always opaque */
+  --surface-2: #171d1a;
+  --surface-overlay: #141916;
+  --surface-3: #1e2622;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.15);
 
   --text: #f8fafc;
-  --muted: #82998f;
-  --subtle: #52665e;
+  --muted: #8b9a93;
+  --subtle: #5c6b64;
 
   --fg: #f8fafc;
-  --border: rgba(255, 255, 255, 0.07);
+  --border: rgba(255, 255, 255, 0.08);
 
   --positive: #10b981;
   --negative: #fb7185;
@@ -169,6 +172,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+html[dir="rtl"] .tabular {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
 .eyebrow {
   font-size: 11px;
   font-weight: 600;
@@ -244,6 +252,15 @@ body {
 .sw-rise    { animation: sw-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .animate-fade-in { animation: fadeIn 0.6s ease-out forwards; }
 
+/* Drawer sliding in from the inline end */
+@keyframes sw-drawer-in {
+  from { transform: translateX(var(--sw-drawer-from, 100%)); }
+  to { transform: none; }
+}
+
+.sw-drawer-in { animation: sw-drawer-in 0.25s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+[dir="rtl"] .sw-drawer-in { --sw-drawer-from: -100%; }
+
 @media (prefers-reduced-motion: reduce) {
   .sw-float,
   .sw-float-2,
@@ -254,14 +271,47 @@ body {
   .sw-glow,
   .sw-pulse,
   .sw-rise,
-  .animate-fade-in {
+  .animate-fade-in,
+  .sw-drawer-in {
     animation: none !important;
   }
 }
 
 /* ------------------------------------------------------------------
    Custom Scrollbar matching Vaultis Cloud Emerald Luxe Identity
+   Applies globally to html, body, and all scrollable containers
    ------------------------------------------------------------------ */
+html,
+body {
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-30) transparent;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb {
+  background: var(--accent-25);
+  border-radius: 9999px;
+  border: 2px solid var(--bg);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent-40);
+}
+
 .sidebar-scrollbar,
 .custom-scrollbar {
   scrollbar-width: thin;
@@ -270,8 +320,8 @@ body {
 
 .sidebar-scrollbar::-webkit-scrollbar,
 .custom-scrollbar::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 5px;
 }
 
 .sidebar-scrollbar::-webkit-scrollbar-track,
@@ -291,4 +341,18 @@ body {
   background: var(--accent);
   box-shadow: 0 0 10px var(--accent-40);
 }
+
+/* Normalize browser autofill in both Light & Dark themes */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px var(--surface-2) inset;
+  box-shadow: 0 0 0 1000px var(--surface-2) inset;
+  transition: background-color 5000s ease-in-out 0s;
+  caret-color: var(--text);
+}
+
 

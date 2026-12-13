@@ -36,4 +36,11 @@ interface TransactionRepository : JpaRepository<Transaction, Long> {
      * @return La liste des transactions reçues
      */
     fun findByReceiverWalletIdOrderByTimestampDesc(walletId: Long): List<Transaction>
+
+    /**
+     * Verrouille la ligne (SELECT ... FOR UPDATE) et lit son état committé,
+     * même si la transaction a déjà été chargée dans le contexte de persistance.
+     */
+    @Query(value = "SELECT id FROM transactions WHERE id = :id FOR UPDATE", nativeQuery = true)
+    fun lockById(@Param("id") id: Long): Optional<Long>
 }

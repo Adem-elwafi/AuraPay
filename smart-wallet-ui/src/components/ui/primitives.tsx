@@ -11,21 +11,21 @@ export interface IconTileProps {
   className?: string;
 }
 
-/** Rounded square holding an icon. tone: accent | negative | neutral */
+/** Subtle neutral hairline square holding an icon. tone: accent | negative | neutral */
 export function IconTile({ icon: Icon, tone = "accent", size = "md", className }: IconTileProps) {
   const tones: Record<Tone, string> = {
-    accent: "bg-[var(--accent-soft)] text-[var(--accent)] ring-[var(--accent-25)]",
-    negative: "bg-rose-500/10 text-rose-400 ring-rose-500/25",
-    neutral: "bg-[var(--surface-2)] text-[var(--muted)] ring-[var(--line)]",
+    accent: "bg-[var(--surface-2)] text-[var(--accent-text)] border-[var(--line)]",
+    negative: "bg-[var(--surface-2)] text-[var(--negative)] border-[var(--line)]",
+    neutral: "bg-[var(--surface-2)] text-[var(--muted)] border-[var(--line)]",
   };
   const sizes: Record<Size, string> = {
     sm: "h-8 w-8 rounded-lg",
-    md: "h-10 w-10 rounded-xl",
-    lg: "h-12 w-12 rounded-2xl",
+    md: "h-9 w-9 rounded-lg",
+    lg: "h-11 w-11 rounded-xl",
   };
   return (
-    <span className={cn("grid shrink-0 place-items-center ring-1", tones[tone], sizes[size], className)}>
-      <Icon className={size === "sm" ? "h-4 w-4" : "h-[18px] w-[18px]"} aria-hidden />
+    <span className={cn("grid shrink-0 place-items-center border", tones[tone], sizes[size], className)}>
+      <Icon className={size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4"} aria-hidden />
     </span>
   );
 }
@@ -36,16 +36,16 @@ export interface PillProps {
   className?: string;
 }
 
-/** Glass pill used for announcements and small labels. */
+/** Clean pill used for small labels. */
 export function Pill({ icon: Icon, children, className }: PillProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-2 rounded-full border border-[var(--accent-25)] bg-[var(--accent-soft)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--accent)] shadow-xs backdrop-blur-md",
+        "inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--surface-2)] px-3 py-1 text-[12px] font-medium text-[var(--text)]",
         className
       )}
     >
-      {Icon && <Icon className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden />}
+      {Icon && <Icon className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden />}
       {children}
     </span>
   );
@@ -58,18 +58,17 @@ export interface DeltaProps {
 }
 
 /**
- * Up/down delta chip. The arrow shows direction, `good` picks the tone
- * (e.g. spending going down is good). Never relies on color alone.
+ * Quiet inline up/down delta typography (no pill box or neon glow).
+ * Never relies on color alone.
  */
 export function Delta({ value, good = value >= 0, className }: DeltaProps) {
   const up = value >= 0;
+  const isNeutral = Math.abs(value) < 0.05;
   return (
     <span
       className={cn(
-        "tabular inline-flex items-center gap-0.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold shadow-xs",
-        good
-          ? "bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-25)] shadow-[0_0_12px_var(--accent-15)]"
-          : "bg-rose-500/10 text-rose-400 border border-rose-500/25",
+        "tabular inline-flex items-center gap-0.5 text-xs font-medium",
+        isNeutral ? "text-[var(--muted)]" : good ? "text-[var(--positive)]" : "text-[var(--negative)]",
         className
       )}
     >
@@ -85,12 +84,12 @@ export interface ProgressBarProps {
   className?: string;
 }
 
-/** Thin horizontal meter. */
+/** Thin horizontal meter without gradient or glow. */
 export function ProgressBar({ value, label, className }: ProgressBarProps) {
   const pct = Math.max(0, Math.min(100, value));
   return (
     <div
-      className={cn("h-1.5 overflow-hidden rounded-full bg-[var(--surface-3)] ring-1 ring-[var(--line)]", className)}
+      className={cn("h-1.5 overflow-hidden rounded-full bg-[var(--surface-3)]", className)}
       role="progressbar"
       aria-valuenow={pct}
       aria-valuemin={0}
@@ -98,7 +97,7 @@ export function ProgressBar({ value, label, className }: ProgressBarProps) {
       aria-label={label}
     >
       <div
-        className="h-full rounded-full bg-gradient-to-r from-[var(--accent-strong)] to-[var(--accent)] transition-all duration-500 shadow-[0_0_10px_var(--accent-30)]"
+        className="h-full rounded-full bg-[var(--accent)] transition-all duration-500"
         style={{ width: `${pct}%` }}
       />
     </div>
@@ -111,10 +110,11 @@ export interface AvatarProps {
   className?: string;
 }
 
-/** Initials avatar. */
+/** Crisp solid initials avatar. */
 export function Avatar({ name, size = 32, className }: AvatarProps) {
   const initials = name
     .split(/\s+/)
+    .filter(Boolean)
     .map((p) => p[0])
     .join("")
     .slice(0, 2)
@@ -122,13 +122,13 @@ export function Avatar({ name, size = 32, className }: AvatarProps) {
   return (
     <span
       className={cn(
-        "grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-[var(--accent)] to-[var(--accent-strong)] font-bold text-[var(--accent-ink)] ring-2 ring-[var(--line)] shadow-xs",
+        "grid shrink-0 place-items-center rounded-full border border-[var(--line-strong)] bg-[var(--surface-3)] font-semibold text-[var(--text)]",
         className
       )}
       style={{ width: size, height: size, fontSize: size * 0.36 }}
       aria-hidden
     >
-      {initials}
+      {initials || "SW"}
     </span>
   );
 }
@@ -147,7 +147,7 @@ export interface SegmentedProps<T extends string | number = string> {
   className?: string;
 }
 
-/** Segmented control. */
+/** Architectural segmented control. */
 export function Segmented<T extends string | number = string>({
   options,
   value,
@@ -159,7 +159,7 @@ export function Segmented<T extends string | number = string>({
     <div
       role="tablist"
       aria-label={label}
-      className={cn("flex gap-1 rounded-full border border-[var(--line)] bg-[var(--surface-2)] p-1", className)}
+      className={cn("flex gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-1", className)}
     >
       {options.map(({ value: v, label: l, icon: Icon }) => {
         const active = v === value;
@@ -170,13 +170,13 @@ export function Segmented<T extends string | number = string>({
             aria-selected={active}
             onClick={() => onChange(v)}
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-semibold transition cursor-pointer",
+              "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[12px] font-medium transition cursor-pointer",
               active
-                ? "bg-[var(--surface)] text-[var(--accent)] shadow-xs ring-1 ring-[var(--line-strong)]"
+                ? "bg-[var(--surface)] text-[var(--text)] font-semibold border border-[var(--line)]"
                 : "text-[var(--muted)] hover:text-[var(--text)]"
             )}
           >
-            {Icon && <Icon className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden />}
+            {Icon && <Icon className={cn("h-3.5 w-3.5", active ? "text-[var(--accent-text)]" : "text-[var(--muted)]")} aria-hidden />}
             {l}
           </button>
         );
@@ -195,16 +195,16 @@ export interface StatProps {
   className?: string;
 }
 
-/** Stat display metric with optional delta and icon. */
+/** Stat display metric with optional inline delta. */
 export function Stat({ label, value, subtext, delta, good, icon: Icon, className }: StatProps) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       <div className="flex items-center justify-between gap-2">
-        <span className="eyebrow">{label}</span>
+        <span className="text-xs font-medium text-[var(--muted)]">{label}</span>
         {Icon && <Icon className="h-4 w-4 text-[var(--muted)]" aria-hidden />}
       </div>
       <div className="flex items-baseline gap-2.5">
-        <span className="tabular text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">
+        <span className="tabular text-2xl font-semibold tracking-tight text-[var(--text)] sm:text-3xl">
           {value}
         </span>
         {typeof delta === "number" && <Delta value={delta} good={good} />}
@@ -222,19 +222,19 @@ export interface BadgeProps {
   className?: string;
 }
 
-/** Small badge tag. */
+/** Subtle bordered tag. */
 export function Badge({ variant = "default", children, className }: BadgeProps) {
   const variants: Record<BadgeVariant, string> = {
     default: "bg-[var(--surface-2)] text-[var(--muted)] border border-[var(--line)]",
-    accent: "bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-25)] shadow-[0_0_10px_var(--accent-15)]",
+    accent: "bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-25)]",
     outline: "border border-[var(--line)] text-[var(--muted)] bg-transparent",
-    positive: "bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-25)]",
-    negative: "bg-rose-500/10 text-rose-400 border border-rose-500/25",
+    positive: "bg-[var(--accent-soft)] text-[var(--positive)] border border-[var(--accent-25)]",
+    negative: "bg-[var(--negative-15)] text-[var(--negative)] border border-rose-500/25",
   };
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-wide",
+        "inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium",
         variants[variant],
         className
       )}
@@ -254,7 +254,7 @@ export function Kbd({ children, className }: KbdProps) {
   return (
     <kbd
       className={cn(
-        "inline-flex items-center justify-center rounded-md border border-[var(--line)] bg-[var(--surface-3)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--muted)] shadow-xs font-mono",
+        "inline-flex items-center justify-center rounded-md border border-[var(--line)] bg-[var(--surface-3)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--muted)] font-mono",
         className
       )}
     >

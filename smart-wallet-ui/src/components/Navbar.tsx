@@ -5,34 +5,35 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
-  PanelLeftClose,
-  PanelLeftOpen,
   Search,
   XCircle,
   AlertTriangle,
+  FlaskConical,
+  WifiOff,
 } from "lucide-react";
 import Logo from "./brand/Logo";
 import { Avatar, Badge, Kbd } from "./ui/primitives";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useTheme } from "../theme/ThemeProvider";
-import { scrollToAnchor } from "../lib/scrollToAnchor";
+import { useSyncEngine } from "../services/syncEngine";
+import { isDemoSession, openCommandPalette, openSyncCenter } from "./appEvents";
+import { useTr } from "./useTr";
 import { cn } from "../lib/cn";
 
 export interface NavbarProps {
   onOpenMobileSidebar?: () => void;
-  /** Sidebar rail state, mirrored by the collapse toggle (lg+). */
-  sidebarCollapsed?: boolean;
-  onToggleSidebar?: () => void;
 }
 
 const iconBtn =
-  "relative grid h-10 w-10 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] transition-all duration-200 hover:text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] shadow-xs";
+  "relative grid h-9 w-9 place-items-center rounded-xl border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] transition-colors duration-200 hover:text-[var(--text)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
 
-export function Navbar({ onOpenMobileSidebar, sidebarCollapsed = false, onToggleSidebar }: NavbarProps) {
+export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
   const location = useLocation();
   const { t } = useLanguage();
   const { theme } = useTheme();
+  const tr = useTr();
+  const { simulatedOffline } = useSyncEngine();
   const {
     user,
     notifications,
@@ -42,22 +43,7 @@ export function Navbar({ onOpenMobileSidebar, sidebarCollapsed = false, onToggle
   } = useAuth();
 
   const [showNotifications, setShowNotifications] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-
-  const searchRef = useRef<HTMLInputElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
-
-  // ⌘K / Ctrl+K listener
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
 
   // Close notifications dropdown on click outside
   useEffect(() => {
@@ -75,29 +61,12 @@ export function Navbar({ onOpenMobileSidebar, sidebarCollapsed = false, onToggle
   const navigate = useNavigate();
   const displayName = user?.fullName || user?.username || "Membre";
 
-  const navItems = [
-    { to: "/dashboard", hash: "", label: t("nav_dashboard") },
-    { to: "/dashboard#cards", hash: "#cards", label: t("nav_cards") },
-    { to: "/dashboard#transactions", hash: "#transactions", label: t("nav_transactions") },
-    { to: "/dashboard#analytics", hash: "#analytics", label: t("nav_analytics") },
-    { to: "/settings", hash: "", label: t("nav_settings") },
-  ];
-
-  const handleNavClick = (to: string, hash: string) => {
-    const path = to.split("#")[0];
-    navigate(to, { replace: location.pathname === path });
-    if (!hash) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } else {
-      setTimeout(() => scrollToAnchor(hash), 60);
-    }
-  };
-
-  const isLinkActive = (to: string, hash: string) => {
-    if (hash) return location.pathname === "/dashboard" && location.hash === hash;
-    if (to === "/dashboard") return location.pathname === "/dashboard" && !location.hash;
-    return location.pathname === to;
-  };
+  const isDemo = isDemoSession();
+  const notificationsLabel = t("nav_notifications");
+  const searchLabel = tr("search", { fr: "Rechercher", en: "Search", ar: "بحث" });
+  const demoLabel = tr("demo_sandbox", { fr: "Bac à sable démo", en: "Demo Sandbox", ar: "بيئة تجريبية" });
+  const offlineLabel = tr("offline_simulated", { fr: "Hors-ligne simulé", en: "Offline Simulated", ar: "عدم اتصال محاكى" });
+  const unreadLabel = tr("unread", { fr: "non lues", en: "unread", ar: "غير مقروءة" });
 
   const getPageTitle = () => {
     if (location.pathname === "/settings") return t("nav_settings");
@@ -129,8 +98,8 @@ export function Navbar({ onOpenMobileSidebar, sidebarCollapsed = false, onToggle
         "md:px-4 md:pt-[calc(env(safe-area-inset-top)+1rem)]"
       )}
     >
-      <div className="pointer-events-auto flex h-[3.75rem] w-full items-center justify-between gap-3 rounded-full border border-[var(--line)] bg-[var(--surface)]/90 ps-3 pe-2.5 shadow-[0_8px_32px_rgba(0,0,0,0.12)] backdrop-blur-xl md:ps-4">
-        {/* Left Section: brand, sidebar toggle, page title */}
+      <div className="pointer-events-auto flex h-[3.75rem] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/95 ps-3 pe-2.5 shadow-xs backdrop-blur-md md:ps-4">
+        {/* Left Section: brand, page title */}
         <div className="flex min-w-0 items-center gap-3">
           {/* Compact mark on mobile (BottomNav is the primary nav; the avatar opens the drawer) */}
           <span className="md:hidden">
@@ -140,31 +109,6 @@ export function Navbar({ onOpenMobileSidebar, sidebarCollapsed = false, onToggle
             <Logo to="/dashboard" theme={theme === "dark" ? "dark" : "light"} />
           </span>
 
-          {/* Bouton Toggle clair et intuitif pour déplier/replier la barre latérale */}
-          {onToggleSidebar && (
-            <span className="hidden md:block">
-              <button
-                type="button"
-                onClick={onToggleSidebar}
-                className={cn(
-                  "group flex h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-3 text-[var(--muted)] transition-all duration-200 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:text-[var(--text)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] shadow-xs"
-                )}
-                aria-label={sidebarCollapsed ? t("nav_expand") : t("nav_collapse")}
-                aria-expanded={!sidebarCollapsed}
-                title={sidebarCollapsed ? t("nav_expand") : t("nav_collapse")}
-              >
-                {sidebarCollapsed ? (
-                  <PanelLeftOpen className="h-4 w-4 text-[var(--accent)] rtl:-scale-x-100 transition-transform duration-200 group-hover:scale-110" aria-hidden />
-                ) : (
-                  <PanelLeftClose className="h-4 w-4 text-[var(--muted)] rtl:-scale-x-100 transition-transform duration-200 group-hover:text-[var(--text)]" aria-hidden />
-                )}
-                <span className="text-xs font-semibold select-none hidden lg:inline">
-                  {sidebarCollapsed ? t("nav_expand") : t("nav_collapse")}
-                </span>
-              </button>
-            </span>
-          )}
-
           {/* Desktop page title */}
           <span aria-hidden className="hidden h-5 w-px bg-[var(--line)] md:block" />
           <h1 className="hidden truncate text-sm font-semibold tracking-tight text-[var(--text)] md:block">
@@ -172,44 +116,52 @@ export function Navbar({ onOpenMobileSidebar, sidebarCollapsed = false, onToggle
           </h1>
         </div>
 
-        {/* Center Section: Floating Nav Pills (Quixotic style) */}
-        <nav className="hidden items-center gap-1 xl:flex bg-[var(--surface-2)]/80 border border-[var(--line)] rounded-full p-1 shadow-inner" aria-label="Navigation principale">
-          {navItems.map(({ to, hash, label }) => {
-            const active = isLinkActive(to, hash);
-            return (
-              <button
-                key={label}
-                type="button"
-                onClick={() => handleNavClick(to, hash)}
-                className={cn(
-                  "rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer",
-                  active
-                    ? "bg-[var(--accent)] text-white dark:text-slate-950 font-bold shadow-xs"
-                    : "text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]"
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </nav>
+        {/* Right Section: status pills, Global Search, Notifications & Profile */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          {isDemo && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-25)] bg-[var(--accent-soft)] px-2 py-1 text-[10px] font-bold text-[var(--accent-text)]"
+              title={demoLabel}
+            >
+              <FlaskConical className="h-3 w-3 shrink-0" aria-hidden />
+              <span className="lg:hidden">Demo</span>
+              <span className="hidden whitespace-nowrap lg:inline">{demoLabel}</span>
+            </span>
+          )}
+          {simulatedOffline && (
+            <button
+              type="button"
+              onClick={openSyncCenter}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-700 hover:bg-amber-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-amber-300"
+              aria-label={offlineLabel}
+              title={offlineLabel}
+            >
+              <WifiOff className="h-3 w-3 shrink-0" aria-hidden />
+              <span className="hidden whitespace-nowrap lg:inline">{offlineLabel}</span>
+            </button>
+          )}
 
-        {/* Right Section: Global Search, Notifications & Profile */}
-        <div className="flex items-center gap-2.5">
-          {/* Global Search Bar (⌘K) */}
-          <label className="hidden h-10 w-64 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-3 text-[var(--muted)] transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-20)] sm:flex">
-            <Search className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" aria-hidden />
-            <input
-              ref={searchRef}
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Rechercher (⌘K)..."
-              aria-label="Rechercher"
-              className="w-full bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
-            />
+          {/* Command palette triggers (⌘K is handled by CommandPalette) */}
+          <button
+            type="button"
+            onClick={openCommandPalette}
+            className="hidden h-9 w-44 cursor-pointer items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3 text-[var(--muted)] transition hover:border-[var(--line-strong)] hover:text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:flex lg:w-64"
+            aria-label={`${searchLabel} (⌘K)`}
+            aria-haspopup="dialog"
+          >
+            <Search className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-start text-xs">{searchLabel}…</span>
             <Kbd className="text-[10px]">⌘K</Kbd>
-          </label>
+          </button>
+          <button
+            type="button"
+            onClick={openCommandPalette}
+            className={cn(iconBtn, "sm:hidden")}
+            aria-label={searchLabel}
+            aria-haspopup="dialog"
+          >
+            <Search className="h-4 w-4" aria-hidden />
+          </button>
 
           {/* Notifications Bell & Popover */}
           <div className="relative" ref={notifRef}>
@@ -221,7 +173,7 @@ export function Navbar({ onOpenMobileSidebar, sidebarCollapsed = false, onToggle
                   markAllAsRead();
                 }
               }}
-              aria-label={`Notifications (${unreadCount} non lues)`}
+              aria-label={`${notificationsLabel} (${unreadCount} ${unreadLabel})`}
               aria-expanded={showNotifications}
             >
               <Bell className="h-4 w-4" />
@@ -236,11 +188,11 @@ export function Navbar({ onOpenMobileSidebar, sidebarCollapsed = false, onToggle
                 <div className="mb-3 flex items-center justify-between border-b border-[var(--line)] pb-3">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-[var(--text)]">
-                      Notifications
+                      {notificationsLabel}
                     </span>
                     {unreadCount > 0 ? (
                       <Badge variant="accent" className="text-[10px] px-1.5 py-0.2">
-                        {unreadCount} new
+                        {unreadCount} {tr("new_count", { fr: "nouv.", en: "new", ar: "جديد" })}
                       </Badge>
                     ) : (
                       <Badge variant="default" className="text-[10px] px-1.5 py-0.2">
@@ -253,15 +205,19 @@ export function Navbar({ onOpenMobileSidebar, sidebarCollapsed = false, onToggle
                       onClick={clearNotifications}
                       className="text-[11px] font-medium text-[var(--muted)] hover:text-rose-400 transition-colors cursor-pointer"
                     >
-                      Effacer tout
+                      {tr("clear_all", { fr: "Effacer tout", en: "Clear all", ar: "مسح الكل" })}
                     </button>
                   )}
                 </div>
 
-                <div className="max-h-72 overflow-y-auto space-y-2.5 pr-1">
+                <div className="max-h-72 overflow-y-auto space-y-2.5 pe-1">
                   {notifications.length === 0 ? (
                     <div className="py-8 text-center text-xs text-[var(--muted)] font-light select-none">
-                      Aucune notification pour le moment.
+                      {tr("no_notifications", {
+                        fr: "Aucune notification pour le moment.",
+                        en: "No notifications yet.",
+                        ar: "لا توجد إشعارات حاليًا.",
+                      })}
                     </div>
                   ) : (
                     notifications.map((notif) => (

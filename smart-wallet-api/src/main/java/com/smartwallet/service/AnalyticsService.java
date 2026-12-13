@@ -103,7 +103,7 @@ public class AnalyticsService {
 
         for (Map.Entry<LocalDate, BigDecimal> entry : dailyNetChanges.entrySet()) {
             runningBalance = runningBalance.add(entry.getValue());
-            points.add(new ChartDataPoint(formatLabel(entry.getKey()), runningBalance));
+            points.add(new ChartDataPoint(formatLabel(entry.getKey()), runningBalance, entry.getKey().toString()));
         }
 
         return points;

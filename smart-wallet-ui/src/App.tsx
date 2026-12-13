@@ -1,138 +1,129 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import type { JSX } from 'react'
-import LoginPage from './pages/LoginPage'
-import RegisterPage from './pages/RegisterPage'
-import Dashboard from './pages/DashBoard'
-import ProfilePage from './pages/ProfilePage'
-import SettingsPage from './pages/SettingsPage'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { lazy, Suspense, type JSX } from 'react'
 import Layout from './components/Layout'
-import HomePage from './pages/HomePage'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ThemeProvider } from './theme/ThemeProvider'
 import { LanguageProvider } from './context/LanguageContext'
+import { PreferencesProvider } from './context/PreferencesContext'
+import { ToastProvider } from './context/ToastContext'
 
+const HomePage = lazy(() => import('./pages/HomePage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const RegisterPage = lazy(() => import('./pages/RegisterPage'))
+const Dashboard = lazy(() => import('./pages/DashBoard'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const SettingsPage = lazy(() => import('./pages/SettingsPage'))
+
+/** Branded placeholder shown while a page chunk or the initial session is loading. */
+function PageSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label="SmartWallet" className="min-h-screen bg-[var(--bg)] p-4 sm:p-8">
+      <div className="mx-auto max-w-6xl animate-pulse space-y-6">
+        <div className="h-3 w-32 rounded-full bg-[var(--accent)] opacity-40" />
+        <div className="h-9 w-64 max-w-full rounded-xl bg-[var(--surface)]" />
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="space-y-6 lg:col-span-2">
+            <div className="h-56 rounded-[28px] bg-[var(--surface)] p-6">
+              <div className="h-2 w-24 rounded-full bg-[var(--accent)] opacity-40" />
+            </div>
+            <div className="h-40 rounded-[28px] bg-[var(--surface)]" />
+          </div>
+          <div className="h-72 rounded-[28px] bg-[var(--surface)]" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const hasDemoSession = (): boolean =>
+  typeof window !== 'undefined' &&
+  (new URLSearchParams(window.location.search).get('demo') === 'true' ||
+    localStorage.getItem('token') === 'sw-demo-session')
+
+// Background refreshes (`isRefreshing`) are deliberately ignored: they must never unmount the page.
 function RequireAuth({ children }: { children: JSX.Element }): JSX.Element {
   const { isAuthenticated, loading } = useAuth()
-  const isDemo =
-    typeof window !== 'undefined' &&
-    (new URLSearchParams(window.location.search).get('demo') === 'true' ||
-      localStorage.getItem('token') === 'sw-demo-session')
 
-  if (loading && !isDemo) {
-    return <div className="min-h-screen bg-[var(--bg)]" />
-  }
-
-  if (!isAuthenticated && !isDemo) {
-    return <Navigate to="/login" replace />
-  }
-
-  return children
+  if (isAuthenticated || hasDemoSession()) return children
+  if (loading) return <PageSkeleton />
+  return <Navigate to="/login" replace />
 }
 
 function RedirectIfAuthenticated({ children }: { children: JSX.Element }): JSX.Element {
   const { isAuthenticated, loading } = useAuth()
 
-  if (loading) {
-    return <div className="min-h-screen bg-[var(--bg)]" />
-  }
-
-  if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />
-  }
-
+  if (isAuthenticated) return <Navigate to="/dashboard" replace />
+  if (loading && !hasDemoSession()) return <PageSkeleton />
   return children
+}
+
+/** Old sub-routes are now anchors on the dashboard. The query string (e.g. `?demo=true`) is kept. */
+function RedirectToSection({ hash }: { hash: string }) {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: '/dashboard', search, hash }} replace />
 }
 
 function App() {
   return (
     <ThemeProvider defaultTheme="emerald">
       <LanguageProvider>
-        <BrowserRouter>
-          <AuthProvider>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
+        <PreferencesProvider>
+          <ToastProvider>
+            <BrowserRouter>
+              <AuthProvider>
+                <Suspense fallback={<PageSkeleton />}>
+                  <Routes>
+                    <Route path="/" element={<HomePage />} />
 
-            {/* Auth Pages - No Layout */}
-            <Route
-              path="/login"
-              element={
-                <RedirectIfAuthenticated>
-                  <LoginPage />
-                </RedirectIfAuthenticated>
-              }
-            />
-            <Route
-              path="/register"
-              element={
-                <RedirectIfAuthenticated>
-                  <RegisterPage />
-                </RedirectIfAuthenticated>
-              }
-            />
+                    {/* Auth Pages - No Layout */}
+                    <Route
+                      path="/login"
+                      element={
+                        <RedirectIfAuthenticated>
+                          <LoginPage />
+                        </RedirectIfAuthenticated>
+                      }
+                    />
+                    <Route
+                      path="/register"
+                      element={
+                        <RedirectIfAuthenticated>
+                          <RegisterPage />
+                        </RedirectIfAuthenticated>
+                      }
+                    />
 
-            {/* Protected Routes - With Layout */}
-            <Route
-              path="/dashboard"
-              element={
-                <RequireAuth>
-                  <Layout>
-                    <Dashboard />
-                  </Layout>
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/dashboard/cartes"
-              element={
-                <RequireAuth>
-                  <Layout>
-                    <Dashboard />
-                  </Layout>
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/dashboard/transactions"
-              element={
-                <RequireAuth>
-                  <Layout>
-                    <Dashboard />
-                  </Layout>
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/dashboard/profil"
-              element={<Navigate to="/profile" replace />}
-            />
-            <Route
-              path="/profile"
-              element={
-                <RequireAuth>
-                  <Layout>
-                    <ProfilePage />
-                  </Layout>
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/settings"
-              element={
-                <RequireAuth>
-                  <Layout>
-                    <SettingsPage />
-                  </Layout>
-                </RequireAuth>
-              }
-            />
+                    {/* Protected Routes - one shared Layout that stays mounted across pages */}
+                    <Route
+                      element={
+                        <RequireAuth>
+                          <Layout>
+                            <Suspense fallback={<PageSkeleton />}>
+                              <Outlet />
+                            </Suspense>
+                          </Layout>
+                        </RequireAuth>
+                      }
+                    >
+                      <Route path="/dashboard" element={<Dashboard />} />
+                      <Route path="/profile" element={<ProfilePage />} />
+                      <Route path="/settings" element={<SettingsPage />} />
+                    </Route>
 
-            {/* Catch all - redirect to home */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </AuthProvider>
-      </BrowserRouter>
-    </LanguageProvider>
-  </ThemeProvider>
+                    <Route path="/dashboard/cartes" element={<RedirectToSection hash="#cards" />} />
+                    <Route path="/dashboard/transactions" element={<RedirectToSection hash="#transactions" />} />
+                    <Route path="/dashboard/profil" element={<Navigate to="/profile" replace />} />
+
+                    {/* Catch all - redirect to home */}
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </Suspense>
+              </AuthProvider>
+            </BrowserRouter>
+          </ToastProvider>
+        </PreferencesProvider>
+      </LanguageProvider>
+    </ThemeProvider>
   )
 }
 

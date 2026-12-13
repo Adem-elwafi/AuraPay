@@ -1,8 +1,10 @@
 import { ArrowDownLeft, ArrowUpRight, CloudOff, History, Receipt } from "lucide-react";
 import { Card, CardAction, CardHeader } from "../../components/ui/Card";
-import { IconTile } from "../../components/ui/primitives";
 import { formatDateTime, formatMoney } from "../../lib/format";
 import { useLanguage } from "../../context/LanguageContext";
+import { usePreferences } from "../../context/PreferencesContext";
+import { useTr } from "../../components/useTr";
+import { isTransactionInflow } from "../../services/analytics.service";
 import type { DisplayTransaction } from "../../api/types";
 
 export interface RecentActivityProps {
@@ -19,6 +21,8 @@ export default function RecentActivity({
   maxItems = 5,
 }: RecentActivityProps) {
   const { t } = useLanguage();
+  const tr = useTr();
+  const { currency, discreetMode } = usePreferences();
   const displayed = items.slice(0, maxItems);
 
   return (
@@ -38,55 +42,59 @@ export default function RecentActivity({
       ) : (
         <ul className="mt-4 divide-y divide-[var(--line)]">
           {displayed.map((tItem) => {
-            const incoming = currentAccountNumber
-              ? tItem.recipientAccountNumber === currentAccountNumber
-              : tItem.type === "CREDIT";
+            const incoming = isTransactionInflow(tItem, currentAccountNumber);
 
             const signedAmount = incoming ? Math.abs(tItem.amount) : -Math.abs(tItem.amount);
             const counterpart = incoming
-              ? tItem.senderAccountNumber || (t('mode_p2p') + " entrant")
+              ? tItem.senderAccountNumber || tr("activity_incoming_p2p", { fr: "Virement entrant", ar: "تحويل وارد", en: "Incoming transfer" })
               : tItem.recipientAccountNumber || tItem.category || t('mode_expense');
 
             const label =
               tItem.description && tItem.description.trim() !== ""
                 ? tItem.description
                 : incoming
-                ? "Virement reçu"
-                : "Achat / Dépense";
+                ? tr("activity_received", { fr: "Virement reçu", ar: "تحويل مستلم", en: "Transfer received" })
+                : tr("activity_purchase", { fr: "Achat / Dépense", ar: "شراء / مصروف", en: "Purchase / Expense" });
 
             return (
-              <li key={tItem.pendingSync ? `pending-${tItem.id}` : tItem.id} className="flex items-center gap-3.5 py-2.5 rounded-xl px-2 transition-colors hover:bg-[var(--surface-2)]">
-                <IconTile
-                  icon={incoming ? ArrowDownLeft : ArrowUpRight}
-                  tone={incoming ? "accent" : "negative"}
-                  size="md"
-                />
+              <li key={tItem.pendingSync ? `pending-${tItem.id}` : tItem.id} className="flex items-center gap-3 py-2.5 rounded-lg px-2 transition-colors hover:bg-[var(--surface-2)]">
+                <span
+                  aria-hidden
+                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[var(--line)] bg-[var(--surface-2)] ${
+                    incoming ? "text-[var(--accent-text)]" : "text-[var(--muted)]"
+                  }`}
+                >
+                  {incoming ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
+                </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px] font-semibold text-[var(--text)]">
+                  <p className="truncate text-[14px] font-semibold text-[var(--text)]" dir="auto">
                     {label}
                     {tItem.pendingSync && (
                     <span
-                      title="Enregistrée hors-ligne, en attente de synchronisation"
-                      className="ml-1.5 inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-1.5 py-px align-middle text-[10px] font-semibold text-amber-400"
+                      title={tr("activity_pending_hint", { fr: "Enregistrée hors-ligne, en attente de synchronisation", ar: "محفوظة دون اتصال، في انتظار المزامنة", en: "Saved offline, waiting to sync" })}
+                      className="ms-1.5 inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-1.5 py-px align-middle text-[10px] font-semibold text-amber-400"
                     >
-                      <CloudOff className="h-2.5 w-2.5" aria-hidden /> En attente
+                      <CloudOff className="h-2.5 w-2.5" aria-hidden /> {t("pending_sync_badge")}
                     </span>
                   )}
                   </p>
                   <p className="truncate text-[12px] text-[var(--muted)]">
-                    {incoming ? "Reçu de" : "Envoyé à"} : {counterpart}
+                    {incoming
+                      ? tr("activity_from", { fr: "Reçu de", ar: "من", en: "From" })
+                      : tr("activity_to", { fr: "Envoyé à", ar: "إلى", en: "To" })}{" "}
+                    : <bdi>{counterpart}</bdi>
                   </p>
                 </div>
-                <div className="text-right">
+                <div className="text-end">
                   <p
                     className={`tabular text-[14px] font-bold ${
                       incoming ? "text-[var(--accent-text)]" : "text-[var(--text)]"
                     }`}
                   >
-                    {formatMoney(signedAmount, "TND", undefined, { signed: true })}
+                    {discreetMode ? "••••" : formatMoney(signedAmount, currency, undefined, { signed: true })}
                   </p>
                   <p className="text-[11px] text-[var(--subtle)]">
-                    {tItem.timestamp ? formatDateTime(tItem.timestamp) : "Récemment"}
+                    {formatDateTime(tItem.timestamp)}
                   </p>
                 </div>
               </li>

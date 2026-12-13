@@ -5,107 +5,190 @@ import {
   AtSign,
   Camera,
   CheckCircle2,
+  Coins,
   Copy,
   CreditCard,
+  Database,
   KeyRound,
   Lock,
   Mail,
   RefreshCw,
   Shield,
-  ShieldCheck,
   Trash2,
   User as UserIcon,
   Wallet as WalletIcon,
+  Wifi,
 } from "lucide-react";
 import api, { getApiErrorMessage } from "../api/axiosConfig";
 import type { Profile, UpdateProfileRequest } from "../api/types";
 import { useAuth } from "../context/AuthContext";
-import AuraBackground from "../components/backgrounds/AuraBackground";
 import { Card, CardContent, CardFooter, CardHeader } from "../components/ui/Card";
 import Button from "../components/ui/Button";
 import TextField from "../components/ui/TextField";
 import { Badge, Pill } from "../components/ui/primitives";
-import { formatMoney } from "../lib/format";
+import { isDemoSession, openSyncCenter } from "../components/appEvents";
+import { useTr } from "../components/useTr";
 import { useLanguage } from "../context/LanguageContext";
+import { usePreferences } from "../context/PreferencesContext";
+import { useToast } from "../context/ToastContext";
+import { useSyncEngine } from "../services/syncEngine";
+import { formatDateTime, formatMoney } from "../lib/format";
+import { isLocalToken } from "../lib/localAuth";
+import { isSupabaseConfigured, supabase } from "../lib/supabase";
+
+type SessionMode = "cloud" | "local" | "demo" | "api";
+
+const DEMO_PROFILE: Profile = {
+  id: 1,
+  username: "adem_dev",
+  fullName: "Adem Elwafi",
+  email: "adem@smartwallet.com",
+  avatarUrl: "",
+};
+
+const toFormData = (p: Profile): UpdateProfileRequest => ({
+  email: p.email || "",
+  fullName: p.fullName || "",
+  avatarUrl: p.avatarUrl || "",
+});
+
+/** Reads the profile from whichever backend owns the current session. */
+async function loadProfile(): Promise<{ mode: SessionMode; profile: Profile }> {
+  if (isDemoSession()) return { mode: "demo", profile: DEMO_PROFILE };
+
+  const local = isLocalToken(localStorage.getItem("token"));
+  if (!local && isSupabaseConfigured && supabase) {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (session?.user) {
+      const { user } = session;
+      const { data: row, error } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+      if (error) throw new Error(error.message);
+      return {
+        mode: "cloud",
+        profile: {
+          id: user.id,
+          username: row?.username || user.user_metadata?.username || user.email?.split("@")[0] || "",
+          fullName: row?.full_name || user.user_metadata?.full_name || "",
+          email: user.email || "",
+          avatarUrl: row?.avatar_url || "",
+        },
+      };
+    }
+  }
+
+  const { data } = await api.get<Profile>("/v1/profile/me");
+  return { mode: local ? "local" : "api", profile: data };
+}
+
+function Alert({ tone, title, message }: { tone: "error" | "success"; title: string; message: string }) {
+  const Icon = tone === "error" ? AlertCircle : CheckCircle2;
+  return (
+    <div
+      role={tone === "error" ? "alert" : "status"}
+      className={
+        tone === "error"
+          ? "flex items-start gap-3 rounded-2xl border border-[rgba(251,113,133,0.3)] bg-[var(--negative-15)] p-4 text-sm text-[var(--negative)]"
+          : "flex items-start gap-3 rounded-2xl border border-[var(--accent-30)] bg-[var(--accent-10)] p-4 text-sm text-[var(--positive)]"
+      }
+    >
+      <Icon className="h-5 w-5 shrink-0 mt-0.5" />
+      <div>
+        <p className="font-semibold">{title}</p>
+        <p className="text-xs mt-0.5 opacity-90">{message}</p>
+      </div>
+    </div>
+  );
+}
+
+function StatusCard({ icon: Icon, title, value }: { icon: typeof Shield; title: string; value: string }) {
+  return (
+    <div className="flex items-start gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-3 text-start">
+      <div className="mt-0.5 rounded-lg bg-[var(--accent-soft)] p-2 text-[var(--accent)]">
+        <Icon className="h-4 w-4" />
+      </div>
+      <div className="min-w-0">
+        <h4 className="text-xs font-semibold text-[var(--text)]">{title}</h4>
+        <p className="text-[11px] text-[var(--muted)] mt-0.5">{value}</p>
+      </div>
+    </div>
+  );
+}
 
 export default function ProfilePage() {
   const { wallet, refreshUserData } = useAuth();
-  const { t } = useLanguage();
+  const { t, language, isRtl } = useLanguage();
+  const tr = useTr();
+  const { currency, discreetMode } = usePreferences();
+  const { showToast } = useToast();
+  const { isOnline, simulatedOffline, pendingCount, failedCount, lastSyncTime } = useSyncEngine();
+
+  const [mode, setMode] = useState<SessionMode>(() => (isDemoSession() ? "demo" : "api"));
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [formData, setFormData] = useState<UpdateProfileRequest>({
-    email: "",
-    fullName: "",
-    avatarUrl: "",
-  });
+  const [formData, setFormData] = useState<UpdateProfileRequest>({ email: "", fullName: "", avatarUrl: "" });
 
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // Password change state
-  const [passwordState, setPasswordState] = useState({
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
-  });
+  const [passwordState, setPasswordState] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
 
-  // Copied accountNumber feedback
-  const [copiedAccount, setCopiedAccount] = useState(false);
-
-  // Initialize and load user profile
   useEffect(() => {
-    const load = async () => {
-      try {
-        setError(null);
-        const { data } = await api.get<Profile>("/v1/profile/me");
-
-        setProfile(data);
-        setFormData({
-          email: data.email || "",
-          fullName: data.fullName || "",
-          avatarUrl: data.avatarUrl || "",
-        });
-      } catch (err: unknown) {
-        if (localStorage.getItem('token') === 'sw-demo-session') {
-          const demoProfile = {
-            id: 1,
-            username: "adem_dev",
-            fullName: "Adem Elwafi",
-            email: "adem@smartwallet.com",
-            avatarUrl: "",
-          };
-          setProfile(demoProfile);
-          setFormData({
-            email: demoProfile.email,
-            fullName: demoProfile.fullName,
-            avatarUrl: "",
-          });
-        } else {
-          setError(getApiErrorMessage(err, "Impossible de charger le profil."));
-        }
-      } finally {
-        setLoading(false);
-      }
+    let cancelled = false;
+    loadProfile()
+      .then((result) => {
+        if (cancelled) return;
+        setMode(result.mode);
+        setProfile(result.profile);
+        setFormData(toFormData(result.profile));
+      })
+      .catch((err: unknown) => {
+        console.warn("Profile load failed:", err);
+        if (!cancelled) setLoadFailed(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
     };
-
-    void load();
   }, []);
 
-  // Compute initials
-  const displayName = formData.fullName || profile?.fullName || profile?.username || "Membre";
+  const displayName =
+    formData.fullName?.trim() || profile?.fullName || profile?.username || tr("profile_member", { fr: "Membre", ar: "عضو", en: "Member" });
 
-  const getInitials = () => {
-    if (displayName) {
-      const parts = displayName.trim().split(/\s+/).filter(Boolean);
-      if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-      return parts[0].substring(0, 2).toUpperCase();
-    }
-    return "SW";
+  const initials = (() => {
+    const parts = displayName.trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return (parts[0] ?? "SW").substring(0, 2).toUpperCase();
+  })();
+
+  const modeLabel: Record<SessionMode, string> = {
+    cloud: "Supabase Cloud",
+    api: "Spring Boot API",
+    local: t("sync_local_only"),
+    demo: t("sync_demo_mode"),
   };
+
+  const explainDemo = () =>
+    showToast({
+      type: "info",
+      message: tr("profile_demo_readonly", {
+        fr: "Le profil Démo est en lecture seule : aucune modification n'est envoyée à un serveur.",
+        ar: "الملف التجريبي للقراءة فقط: لا يتم إرسال أي تعديل إلى الخادم.",
+        en: "The Demo profile is read-only: no change is sent to any server.",
+      }),
+    });
+
+  // Local accounts have nowhere to store a picture
+  const avatarEditable = mode !== "local";
+  const emailEditable = mode !== "cloud";
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -116,19 +199,25 @@ export default function ProfilePage() {
 
   const handleImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        setError("L'image est trop volumineuse (maximum 5 Mo).");
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setFormData((prev) => ({ ...prev, avatarUrl: reader.result as string }));
-        setError(null);
-        setSuccess(null);
-      };
-      reader.readAsDataURL(file);
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setError(
+        tr("profile_image_too_large", {
+          fr: "L'image est trop volumineuse (maximum 5 Mo).",
+          ar: "الصورة كبيرة جداً (الحد الأقصى 5 ميغابايت).",
+          en: "The image is too large (5 MB maximum).",
+        })
+      );
+      return;
     }
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setFormData((prev) => ({ ...prev, avatarUrl: reader.result as string }));
+      setError(null);
+      setSuccess(null);
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleRemoveAvatar = () => {
@@ -137,21 +226,56 @@ export default function ProfilePage() {
     setSuccess(null);
   };
 
+  const saveCloudProfile = async (): Promise<Profile> => {
+    if (!supabase || !profile) throw new Error("Supabase unavailable");
+    const fullName = formData.fullName?.trim() || "";
+    const username = profile.username || undefined;
+    const { error: upsertError } = await supabase.from("profiles").upsert({
+      id: profile.id,
+      full_name: fullName,
+      username,
+      email: profile.email,
+      avatar_url: formData.avatarUrl || null,
+      updated_at: new Date().toISOString(),
+    });
+    if (upsertError) throw new Error(upsertError.message);
+    const { error: authError } = await supabase.auth.updateUser({ data: { full_name: fullName, username } });
+    if (authError) throw new Error(authError.message);
+    return { ...profile, fullName, avatarUrl: formData.avatarUrl || "" };
+  };
+
   const handleSubmitProfile = async (e: FormEvent) => {
     e.preventDefault();
+    if (mode === "demo") {
+      explainDemo();
+      return;
+    }
     setSaving(true);
     setError(null);
     setSuccess(null);
 
     try {
-      const { data: updated } = await api.put<Profile>("/v1/profile/me", formData);
+      const updated =
+        mode === "cloud" ? await saveCloudProfile() : (await api.put<Profile>("/v1/profile/me", formData)).data;
 
       setProfile(updated);
-      setSuccess("Votre profil a été mis à jour avec succès.");
+      setFormData(toFormData(updated));
+      const message = tr("profile_saved", {
+        fr: "Votre profil a été mis à jour avec succès.",
+        ar: "تم تحديث ملفك الشخصي بنجاح.",
+        en: "Your profile has been updated.",
+      });
+      setSuccess(message);
+      showToast({ type: "success", message });
       // Refresh AuthContext so that Header avatar and name update instantly
-      void refreshUserData();
+      void refreshUserData().catch(() => undefined);
     } catch (err: unknown) {
-      setError(getApiErrorMessage(err, "Impossible de mettre à jour le profil."));
+      const fallback = tr("profile_save_failed", {
+        fr: "Impossible de mettre à jour le profil.",
+        ar: "تعذر تحديث الملف الشخصي.",
+        en: "Could not update the profile.",
+      });
+      setError(mode === "cloud" && err instanceof Error ? err.message : getApiErrorMessage(err, fallback));
     } finally {
       setSaving(false);
     }
@@ -159,344 +283,268 @@ export default function ProfilePage() {
 
   const handlePasswordSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (mode === "local") return;
+    if (mode === "demo") {
+      explainDemo();
+      return;
+    }
     setPasswordError(null);
     setPasswordSuccess(null);
 
     if (passwordState.newPassword !== passwordState.confirmPassword) {
-      setPasswordError("Les nouveaux mots de passe ne correspondent pas.");
+      setPasswordError(
+        tr("profile_password_mismatch", {
+          fr: "Les nouveaux mots de passe ne correspondent pas.",
+          ar: "كلمتا المرور الجديدتان غير متطابقتين.",
+          en: "The new passwords do not match.",
+        })
+      );
       return;
     }
     if (passwordState.newPassword.length < 8) {
-      setPasswordError("Le mot de passe doit contenir au moins 8 caractères.");
+      setPasswordError(
+        tr("profile_password_short", {
+          fr: "Le mot de passe doit contenir au moins 8 caractères.",
+          ar: "يجب أن تحتوي كلمة المرور على 8 أحرف على الأقل.",
+          en: "The password needs at least 8 characters.",
+        })
+      );
       return;
     }
 
     setPasswordSaving(true);
     try {
-      await api.put("/v1/profile/password", {
-        currentPassword: passwordState.currentPassword,
-        newPassword: passwordState.newPassword,
+      if (mode === "cloud") {
+        if (!supabase) throw new Error("Supabase unavailable");
+        const { error: authError } = await supabase.auth.updateUser({ password: passwordState.newPassword });
+        if (authError) throw new Error(authError.message);
+      } else {
+        await api.put("/v1/profile/password", {
+          currentPassword: passwordState.currentPassword,
+          newPassword: passwordState.newPassword,
+        });
+      }
+      const message = tr("profile_password_saved", {
+        fr: "Mot de passe mis à jour avec succès.",
+        ar: "تم تغيير كلمة المرور بنجاح.",
+        en: "Password updated.",
       });
-      setPasswordSuccess("Mot de passe mis à jour avec succès.");
+      setPasswordSuccess(message);
+      showToast({ type: "success", message });
       setPasswordState({ currentPassword: "", newPassword: "", confirmPassword: "" });
     } catch (err: unknown) {
-      // Ne jamais simuler un succès : l'endpoint n'existe pas encore côté API
-      setPasswordError(
-        axios.isAxiosError(err) && err.response?.status === 404
-          ? "Le changement de mot de passe n'est pas encore disponible."
-          : getApiErrorMessage(err, "Erreur lors du changement de mot de passe.")
-      );
+      // Never fake a success: the Spring endpoint may not exist
+      const fallback = tr("profile_password_failed", {
+        fr: "Erreur lors du changement de mot de passe.",
+        ar: "تعذر تغيير كلمة المرور.",
+        en: "Could not change the password.",
+      });
+      if (axios.isAxiosError(err) && err.response?.status === 404) {
+        setPasswordError(
+          tr("profile_password_unavailable", {
+            fr: "Le changement de mot de passe n'est pas encore disponible.",
+            ar: "تغيير كلمة المرور غير متاح بعد.",
+            en: "Changing the password is not available yet.",
+          })
+        );
+      } else {
+        setPasswordError(mode === "cloud" && err instanceof Error ? err.message : getApiErrorMessage(err, fallback));
+      }
     } finally {
       setPasswordSaving(false);
     }
   };
 
-  const copyAccountNumber = () => {
-    const acc = wallet?.accountNumber;
-    if (!acc) return;
-    navigator.clipboard.writeText(acc);
-    setCopiedAccount(true);
-    setTimeout(() => setCopiedAccount(false), 2000);
+  const accountNumber = wallet?.accountNumber ?? "—";
+
+  const copyAccountNumber = async () => {
+    if (!wallet?.accountNumber) return;
+    try {
+      await navigator.clipboard.writeText(wallet.accountNumber);
+      showToast({ type: "success", message: t("copied") });
+    } catch {
+      showToast({ type: "error", message: tr("profile_copy_failed", { fr: "Copie impossible.", ar: "تعذر النسخ.", en: "Could not copy." }) });
+    }
   };
 
   if (loading) {
     return (
-      <div className="relative flex min-h-[60vh] items-center justify-center">
-        <AuraBackground variant="app" />
+      <div className="flex min-h-[60vh] items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <div className="h-12 w-12 animate-spin rounded-full border-4 border-[var(--accent-20)] border-t-[var(--accent)]" />
-          <span className="text-sm font-medium uppercase tracking-[0.2em] text-[var(--muted)]">
-            Chargement de votre profil…
-          </span>
+          <span className="text-sm font-medium uppercase tracking-[0.2em] text-[var(--muted)]">{t("loading")}</span>
         </div>
       </div>
     );
   }
 
-  // Pas de numéro fictif : l'API n'expose pas d'id de profil, seul le wallet porte le numéro de compte
-  const effectiveAccountNumber = wallet?.accountNumber ?? "—";
+  const connectivity = simulatedOffline ? t("sync_simulated_offline") : isOnline ? t("sync_online") : t("sync_offline");
 
   return (
     <div className="relative space-y-8 animate-in fade-in duration-300">
-      {/* Background Aura */}
-      <AuraBackground variant="app" />
-
-      {/* Page Title & Status Header */}
+      {/* Page Title */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <Pill icon={Shield} className="mb-3">
-            Espace Sécurisé · SmartWallet Identity
+            Vaultis · SmartWallet
           </Pill>
-          <h1 className="font-display text-3xl font-bold tracking-tight text-[var(--text)] sm:text-4xl">
-            Mon Profil & Paramètres
-          </h1>
-          <p className="mt-1 text-sm text-[var(--muted)] sm:text-base">
-            Gérez votre identité numérique, vos coordonnées bancaires et vos clés de sécurité.
-          </p>
+          <h1 className="font-display text-3xl font-bold tracking-tight text-[var(--text)] sm:text-4xl">{t("profile_title")}</h1>
+          <p className="mt-1 text-sm text-[var(--muted)] sm:text-base">{t("profile_subtitle")}</p>
         </div>
-
-        {/* Status Badges */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="accent">Membre Vérifié</Badge>
-          <Badge variant="positive">2FA Activé</Badge>
-          <Badge variant="default">Tier Élite</Badge>
-        </div>
+        <Badge variant="accent">{modeLabel[mode]}</Badge>
       </div>
 
-      {/* Main Grid: Left Column (Identity Overview) + Right Column (Forms) */}
+      {loadFailed && (
+        <Alert
+          tone="error"
+          title={t("error")}
+          message={tr("profile_load_failed", { fr: "Impossible de charger le profil.", ar: "تعذر تحميل الملف الشخصي.", en: "Could not load the profile." })}
+        />
+      )}
+
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        {/* Left Column: Avatar & Account Card */}
+        {/* Left Column: Avatar & Status */}
         <div className="space-y-6 lg:col-span-5">
-          {/* Identity Card */}
           <Card className="text-center overflow-hidden">
-            <CardHeader
-              eyebrow="IDENTITÉ"
-              title="Profil Numérique"
-              className="text-left"
-            />
+            <CardHeader title={tr("profile_identity", { fr: "Profil Numérique", ar: "الهوية الرقمية", en: "Digital Profile" })} className="text-start" />
 
             <CardContent className="mt-2 flex flex-col items-center">
-              {/* Avatar with luxury glow ring & upload trigger */}
-              <div className="relative group my-4">
-                {/* Glow ring */}
-                <div className="absolute -inset-2 rounded-full bg-gradient-to-br from-emerald-400/25 via-emerald-200/20 to-transparent blur-md opacity-80 group-hover:opacity-100 transition duration-500" />
-
-                {/* Avatar container */}
-                <div className="relative h-28 w-28 rounded-full overflow-hidden ring-4 ring-[var(--accent)] ring-offset-4 ring-offset-[var(--bg)] bg-[var(--surface-2)] flex items-center justify-center shadow-sm">
-                  {formData.avatarUrl ? (
-                    <img
-                      src={formData.avatarUrl}
-                      alt="Avatar utilisateur"
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-[var(--surface-2)]">
-                      <span className="font-display text-3xl font-bold tracking-wider text-[var(--accent)] select-none">
-                        {getInitials()}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Upload overlay hover */}
-                  <label
-                    htmlFor="avatar-upload"
-                    className="absolute inset-0 flex flex-col items-center justify-center bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity duration-200 cursor-pointer"
-                    title="Changer la photo de profil"
-                  >
-                    <Camera className="h-6 w-6 text-white mb-1" />
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-white">
-                      Modifier
-                    </span>
-                  </label>
-                  <input
-                    id="avatar-upload"
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageUpload}
-                    disabled={saving}
-                    className="sr-only"
+              <div className="relative my-4 h-28 w-28 rounded-full overflow-hidden ring-4 ring-[var(--accent)] ring-offset-4 ring-offset-[var(--bg)] bg-[var(--surface-2)] flex items-center justify-center shadow-sm">
+                {formData.avatarUrl ? (
+                  <img
+                    src={formData.avatarUrl}
+                    alt={tr("profile_avatar_alt", { fr: "Avatar utilisateur", ar: "صورة المستخدم", en: "User avatar" })}
+                    className="h-full w-full object-cover"
                   />
-                </div>
-              </div>
-
-              {/* Display Name and Handle */}
-              <h2 className="text-xl font-bold tracking-tight text-[var(--text)]">
-                {displayName}
-              </h2>
-              <p className="mt-0.5 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">
-                @{profile?.username || "utilisateur"}
-              </p>
-
-              {/* Avatar Action Buttons */}
-              <div className="mt-4 flex items-center gap-2">
-                <label
-                  htmlFor="avatar-upload-btn"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] shadow-2xs transition cursor-pointer"
-                >
-                  <Camera className="h-3.5 w-3.5 text-[var(--accent)]" />
-                  Importer une photo
-                </label>
-                <input
-                  id="avatar-upload-btn"
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageUpload}
-                  disabled={saving}
-                  className="sr-only"
-                />
-
-                {formData.avatarUrl && (
-                  <button
-                    type="button"
-                    onClick={handleRemoveAvatar}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-400 hover:bg-rose-500/20 transition cursor-pointer shadow-2xs"
-                    title="Supprimer la photo"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Supprimer
-                  </button>
+                ) : (
+                  <span className="font-display text-3xl font-bold tracking-wider text-[var(--accent)] select-none">{initials}</span>
                 )}
               </div>
+
+              <h2 className="text-xl font-bold tracking-tight text-[var(--text)]">{displayName}</h2>
+              <p className="mt-0.5 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent)]" dir="ltr">
+                @{profile?.username || "—"}
+              </p>
+
+              {avatarEditable ? (
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <label
+                    htmlFor="avatar-upload"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] shadow-2xs transition cursor-pointer"
+                  >
+                    <Camera className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    {tr("profile_upload_photo", { fr: "Importer une photo", ar: "رفع صورة", en: "Upload a photo" })}
+                  </label>
+                  <input id="avatar-upload" type="file" accept="image/*" onChange={handleImageUpload} disabled={saving} className="sr-only" />
+
+                  {formData.avatarUrl && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveAvatar}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-400 hover:bg-rose-500/20 transition cursor-pointer shadow-2xs"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {t("delete")}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-3 text-[11px] text-[var(--muted)]">
+                  {tr("profile_local_no_avatar", {
+                    fr: "La photo de profil n'est pas disponible pour les comptes locaux.",
+                    ar: "صورة الملف الشخصي غير متاحة للحسابات المحلية.",
+                    en: "Profile pictures are not available for local accounts.",
+                  })}
+                </p>
+              )}
             </CardContent>
 
-            {/* Account Metadata List */}
-            <div className="mt-6 border-t border-[var(--line)] pt-4 space-y-3 text-left">
-              <div className="flex items-center justify-between text-xs">
+            <div className="mt-6 border-t border-[var(--line)] pt-4 space-y-3 text-start">
+              <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="text-[var(--muted)] flex items-center gap-1.5">
-                  <CreditCard className="h-3.5 w-3.5 text-[var(--subtle)]" /> Compte SmartWallet
+                  <CreditCard className="h-3.5 w-3.5 text-[var(--subtle)]" /> {t("account_number")}
                 </span>
                 <button
-                  onClick={copyAccountNumber}
+                  type="button"
+                  onClick={() => void copyAccountNumber()}
                   className="font-mono font-medium text-[var(--text)] flex items-center gap-1 hover:text-[var(--accent-light)] transition cursor-pointer"
-                  title="Copier le numéro de compte"
+                  title={t("copy")}
                 >
-                  {effectiveAccountNumber}
+                  <span dir="ltr">{accountNumber}</span>
                   <Copy className="h-3 w-3" />
                 </button>
               </div>
 
-              {copiedAccount && (
-                <p className="text-[11px] text-[var(--positive)] text-right">
-                  Copié dans le presse-papier !
-                </p>
-              )}
-
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="text-[var(--muted)] flex items-center gap-1.5">
-                  <WalletIcon className="h-3.5 w-3.5 text-[var(--subtle)]" /> Solde disponible
+                  <WalletIcon className="h-3.5 w-3.5 text-[var(--subtle)]" /> {t("balance_label")}
                 </span>
-                <span className="font-semibold text-[var(--text)]">
-                  {wallet?.balance != null
-                    ? formatMoney(wallet.balance)
-                    : "—"}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[var(--muted)] flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--positive)]" /> Statut KYC
-                </span>
-                <span className="text-[var(--positive)] font-semibold flex items-center gap-1">
-                  Vérifié niveau 3
+                <span className="font-semibold text-[var(--text)] text-end">
+                  {wallet?.balance == null ? "—" : discreetMode ? "••••" : formatMoney(wallet.balance, currency)}
                 </span>
               </div>
             </div>
           </Card>
 
-          {/* Security Overview Card */}
+          {/* Session & Architecture Status */}
           <Card>
             <CardHeader
-              eyebrow="PROTECTION"
-              title="Sécurité Active"
+              title={tr("profile_status_title", { fr: "Statut de session & architecture", ar: "حالة الجلسة والبنية", en: "Session & Architecture Status" })}
               icon={Shield}
             />
             <CardContent className="space-y-3">
-              <div className="flex items-start gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-3">
-                <div className="mt-0.5 rounded-lg bg-[var(--accent-soft)] p-2 text-[var(--accent)]">
-                  <Lock className="h-4 w-4" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-semibold text-[var(--text)]">Chiffrement AES-256</h4>
-                  <p className="text-[11px] text-[var(--muted)] mt-0.5">
-                    Toutes vos données et transactions sont chiffrées de bout en bout.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-3">
-                <div className="mt-0.5 rounded-lg bg-[var(--accent-soft)] p-2 text-[var(--accent)]">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-semibold text-[var(--text)]">Double Authentification (2FA)</h4>
-                  <p className="text-[11px] text-[var(--muted)] mt-0.5">
-                    Validation requise pour tout virement supérieur à 500 DT.
-                  </p>
-                </div>
-              </div>
+              <StatusCard
+                icon={Database}
+                title={tr("profile_storage_mode", { fr: "Stockage actif", ar: "التخزين النشط", en: "Active storage mode" })}
+                value={modeLabel[mode]}
+              />
+              <StatusCard
+                icon={Wifi}
+                title={tr("profile_sync_health", { fr: "Santé de la synchronisation", ar: "حالة المزامنة", en: "Offline-first sync health" })}
+                value={`${connectivity} · ${pendingCount} ${t("sync_pending_count")} · ${failedCount} ${t("sync_failed_count")} · ${t("sync_last_synced")}: ${lastSyncTime ? formatDateTime(lastSyncTime) : "—"}`}
+              />
+              <Button size="sm" variant="outline" className="w-full" onClick={openSyncCenter}>
+                <RefreshCw className="h-3.5 w-3.5" /> {t("sync_title")}
+              </Button>
+              <StatusCard
+                icon={Coins}
+                title={tr("profile_locale", { fr: "Devise & langue", ar: "العملة واللغة", en: "Currency & locale" })}
+                value={`${currency} · ${language.toUpperCase()} · ${isRtl ? "RTL" : "LTR"}`}
+              />
             </CardContent>
           </Card>
         </div>
 
-        {/* Right Column: Profile Edit Form + Password Change */}
+        {/* Right Column: Forms */}
         <div className="space-y-6 lg:col-span-7">
-          {/* Personal Info Form */}
           <form onSubmit={handleSubmitProfile}>
             <Card>
-              <CardHeader
-                eyebrow="COORDONNÉES"
-                title={t('personal_info')}
-                description="Modifiez vos données de profil utilisées pour les notifications et les transferts."
-                icon={UserIcon}
-              />
-
+              <CardHeader title={t("personal_info")} icon={UserIcon} />
               <CardContent className="space-y-5">
-                {/* Alerts */}
-                {error && (
-                  <div className="flex items-start gap-3 rounded-2xl border border-[rgba(251,113,133,0.3)] bg-[var(--negative-15)] p-4 text-sm text-[var(--negative)] animate-in fade-in">
-                    <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">{t('error')}</p>
-                      <p className="text-xs mt-0.5 opacity-90">{error}</p>
-                    </div>
-                  </div>
-                )}
+                {error && <Alert tone="error" title={t("error")} message={error} />}
+                {success && <Alert tone="success" title={t("success")} message={success} />}
 
-                {success && (
-                  <div className="flex items-start gap-3 rounded-2xl border border-[var(--accent-30)] bg-[var(--accent-10)] p-4 text-sm text-[var(--positive)] animate-in fade-in">
-                    <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">{t('success')}</p>
-                      <p className="text-xs mt-0.5 opacity-90">{success}</p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Full Name */}
                 <TextField
                   id="fullName"
                   name="fullName"
-                  label={t('full_name')}
+                  label={t("full_name")}
                   icon={UserIcon}
                   value={formData.fullName || ""}
                   onChange={handleInputChange}
-                  placeholder="ex. Alexandre Martin"
                   disabled={saving}
                 />
-
-                {/* Email Address */}
                 <TextField
                   id="email"
                   name="email"
                   type="email"
-                  label={t('email')}
+                  label={t("email")}
                   icon={Mail}
                   value={formData.email || ""}
                   onChange={handleInputChange}
-                  placeholder="alexandre@example.com"
-                  disabled={saving}
+                  disabled={saving || !emailEditable}
                 />
-
-                {/* Username (Read Only) */}
-                <TextField
-                  id="username"
-                  name="username"
-                  label={t('username')}
-                  icon={AtSign}
-                  value={profile?.username || ""}
-                  disabled
-                  hint="Le nom d'utilisateur est unique et sert à votre identifiant de connexion."
-                />
-
-                {/* Account Number (Read Only) */}
-                <TextField
-                  id="accountNumber"
-                  label="Numéro de compte principal (IBAN)"
-                  icon={CreditCard}
-                  value={effectiveAccountNumber}
-                  disabled
-                  hint="Identifiant bancaire géré par le protocole SmartWallet."
-                />
+                <TextField id="username" name="username" label={t("username")} icon={AtSign} value={profile?.username || ""} disabled />
+                <TextField id="accountNumber" label={t("account_number")} icon={CreditCard} value={accountNumber} disabled />
               </CardContent>
 
               <CardFooter className="flex items-center justify-between">
@@ -504,121 +552,100 @@ export default function ProfilePage() {
                   type="button"
                   variant="ghost"
                   onClick={() => {
-                    if (profile) {
-                      setFormData({
-                        email: profile.email || "",
-                        fullName: profile.fullName || "",
-                        avatarUrl: profile.avatarUrl || "",
-                      });
-                      setError(null);
-                      setSuccess(null);
-                    }
+                    if (!profile) return;
+                    setFormData(toFormData(profile));
+                    setError(null);
+                    setSuccess(null);
                   }}
                   disabled={saving}
                 >
-                  <RefreshCw className="h-4 w-4" /> Réinitialiser
+                  <RefreshCw className="h-4 w-4" /> {t("reset")}
                 </Button>
-
-                <Button
-                  type="submit"
-                  variant="primary"
-                  loading={saving}
-                  disabled={saving}
-                >
-                  {saving ? t('loading') : t('save')}
+                <Button type="submit" variant="primary" loading={saving} disabled={saving || !profile}>
+                  {saving ? t("loading") : t("save")}
                 </Button>
               </CardFooter>
             </Card>
           </form>
 
-          {/* Password & Security Card */}
           <form onSubmit={handlePasswordSubmit}>
             <Card>
-              <CardHeader
-                eyebrow="SÉCURITÉ & AUTHENTIFICATION"
-                title={t('change_password')}
-                description="Assurez-vous d'utiliser un mot de passe fort d'au moins 8 caractères."
-                icon={KeyRound}
-              />
+              <CardHeader title={t("change_password")} eyebrow={t("security")} icon={KeyRound} />
 
-              <CardContent className="space-y-5">
-                {passwordError && (
-                  <div className="flex items-start gap-3 rounded-2xl border border-[rgba(251,113,133,0.3)] bg-[var(--negative-15)] p-4 text-sm text-[var(--negative)] animate-in fade-in">
-                    <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">{t('error')}</p>
-                      <p className="text-xs mt-0.5 opacity-90">{passwordError}</p>
+              {mode === "local" ? (
+                <CardContent>
+                  <p className="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-4 text-xs text-[var(--muted)]">
+                    {tr("profile_local_password", {
+                      fr: "Le changement de mot de passe n'est pas disponible pour les comptes locaux, stockés uniquement dans ce navigateur.",
+                      ar: "تغيير كلمة المرور غير متاح للحسابات المحلية المخزنة في هذا المتصفح فقط.",
+                      en: "Password changes are not available for local accounts, which live only in this browser.",
+                    })}
+                  </p>
+                </CardContent>
+              ) : (
+                <>
+                  <CardContent className="space-y-5">
+                    {passwordError && <Alert tone="error" title={t("error")} message={passwordError} />}
+                    {passwordSuccess && <Alert tone="success" title={t("success")} message={passwordSuccess} />}
+
+                    {/* Supabase updates the password of the signed-in session: no current password is checked */}
+                    {mode !== "cloud" && (
+                      <TextField
+                        id="currentPassword"
+                        type="password"
+                        autoComplete="current-password"
+                        label={t("current_password")}
+                        icon={Lock}
+                        value={passwordState.currentPassword}
+                        onChange={(e) => setPasswordState((prev) => ({ ...prev, currentPassword: e.target.value }))}
+                        placeholder="••••••••••••"
+                        disabled={passwordSaving}
+                      />
+                    )}
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <TextField
+                        id="newPassword"
+                        type="password"
+                        autoComplete="new-password"
+                        label={t("new_password")}
+                        icon={Lock}
+                        value={passwordState.newPassword}
+                        onChange={(e) => setPasswordState((prev) => ({ ...prev, newPassword: e.target.value }))}
+                        placeholder="••••••••••••"
+                        disabled={passwordSaving}
+                      />
+                      <TextField
+                        id="confirmPassword"
+                        type="password"
+                        autoComplete="new-password"
+                        label={t("confirm_password")}
+                        icon={Lock}
+                        value={passwordState.confirmPassword}
+                        onChange={(e) => setPasswordState((prev) => ({ ...prev, confirmPassword: e.target.value }))}
+                        placeholder="••••••••••••"
+                        disabled={passwordSaving}
+                      />
                     </div>
-                  </div>
-                )}
+                  </CardContent>
 
-                {passwordSuccess && (
-                  <div className="flex items-start gap-3 rounded-2xl border border-[var(--accent-30)] bg-[var(--accent-10)] p-4 text-sm text-[var(--positive)] animate-in fade-in">
-                    <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">{t('success')}</p>
-                      <p className="text-xs mt-0.5 opacity-90">{passwordSuccess}</p>
-                    </div>
-                  </div>
-                )}
-
-                <TextField
-                  id="currentPassword"
-                  type="password"
-                  label={t('current_password')}
-                  icon={Lock}
-                  value={passwordState.currentPassword}
-                  onChange={(e) =>
-                    setPasswordState((prev) => ({ ...prev, currentPassword: e.target.value }))
-                  }
-                  placeholder="••••••••••••"
-                  disabled={passwordSaving}
-                />
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <TextField
-                    id="newPassword"
-                    type="password"
-                    label={t('new_password')}
-                    icon={Lock}
-                    value={passwordState.newPassword}
-                    onChange={(e) =>
-                      setPasswordState((prev) => ({ ...prev, newPassword: e.target.value }))
-                    }
-                    placeholder="••••••••••••"
-                    disabled={passwordSaving}
-                  />
-
-                  <TextField
-                    id="confirmPassword"
-                    type="password"
-                    label={t('confirm_password')}
-                    icon={Lock}
-                    value={passwordState.confirmPassword}
-                    onChange={(e) =>
-                      setPasswordState((prev) => ({ ...prev, confirmPassword: e.target.value }))
-                    }
-                    placeholder="••••••••••••"
-                    disabled={passwordSaving}
-                  />
-                </div>
-              </CardContent>
-
-              <CardFooter className="flex justify-end">
-                <Button
-                  type="submit"
-                  variant="subtle"
-                  loading={passwordSaving}
-                  disabled={
-                    passwordSaving ||
-                    !passwordState.currentPassword ||
-                    !passwordState.newPassword ||
-                    !passwordState.confirmPassword
-                  }
-                >
-                  {passwordSaving ? t('loading') : t('change_password')}
-                </Button>
-              </CardFooter>
+                  <CardFooter className="flex justify-end">
+                    <Button
+                      type="submit"
+                      variant="subtle"
+                      loading={passwordSaving}
+                      disabled={
+                        passwordSaving ||
+                        (mode !== "cloud" && !passwordState.currentPassword) ||
+                        !passwordState.newPassword ||
+                        !passwordState.confirmPassword
+                      }
+                    >
+                      {passwordSaving ? t("loading") : t("change_password")}
+                    </Button>
+                  </CardFooter>
+                </>
+              )}
             </Card>
           </form>
         </div>
