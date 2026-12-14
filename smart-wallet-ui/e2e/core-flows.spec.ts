@@ -76,7 +76,7 @@ test.describe('Core Vaultis user flows', () => {
     await assertHealthyPage(page, `${testInfo.project.name}:after-expense`, telemetry);
   });
 
-  test('Transactions History filter selects have accessible names', async ({ page }, testInfo) => {
+  test('View all navigates to /transactions with accessible filters and detail sheet', async ({ page }, testInfo) => {
     const telemetry = attachPageTelemetry(page);
 
     await page.addInitScript(() => {
@@ -86,11 +86,11 @@ test.describe('Core Vaultis user flows', () => {
     await page.goto('/dashboard?demo=true');
 
     await page.getByRole('button', { name: /view all/i }).first().click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(/\/transactions/);
 
-    // Every <select> inside TransactionsList must expose a non-empty accessible name
-    const comboboxes = dialog.getByRole('combobox');
+    // Wait for lazy TransactionsPage + FilterBar comboboxes to mount
+    const comboboxes = page.locator('main').getByRole('combobox');
+    await expect(comboboxes.first()).toBeVisible({ timeout: 10_000 });
     const count = await comboboxes.count();
     expect(count).toBeGreaterThanOrEqual(2);
     for (let i = 0; i < count; i++) {
@@ -98,7 +98,30 @@ test.describe('Core Vaultis user flows', () => {
       expect(label, `Select #${i} missing aria-label`).toBeTruthy();
     }
 
-    await assertHealthyPage(page, `${testInfo.project.name}:history-modal`, telemetry);
+    await assertHealthyPage(page, `${testInfo.project.name}:transactions-page`, telemetry);
+  });
+
+  test('Mobile BottomNav switches tabs and More sheet opens /cards cleanly', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'Mobile BottomNav flow');
+    const telemetry = attachPageTelemetry(page);
+
+    await page.addInitScript(() => {
+      localStorage.setItem('token', 'sw-demo-session');
+      localStorage.setItem('smartwallet_lang', 'en');
+    });
+    await page.goto('/dashboard?demo=true');
+
+    const nav = page.locator('nav[aria-label]').last();
+    await nav.getByRole('link', { name: /budgets/i }).click();
+    await expect(page).toHaveURL(/\/budgets/);
+
+    await nav.getByRole('button', { name: /more/i }).click();
+    const hub = page.getByRole('dialog');
+    await expect(hub).toBeVisible();
+    await hub.getByRole('link', { name: /cards/i }).click();
+    await expect(page).toHaveURL(/\/cards/);
+
+    await assertHealthyPage(page, 'mobile:bottomnav-cards', telemetry);
   });
 
   test('Desktop Account Menu opens and navigation resets scroll to top', async ({ page }, testInfo) => {
@@ -120,6 +143,7 @@ test.describe('Core Vaultis user flows', () => {
     await menu.getByRole('menuitem', { name: /settings/i }).click();
 
     await expect(page).toHaveURL(/\/settings/);
+    await expect(page.getByRole('heading', { level: 1, name: /settings/i })).toBeVisible({ timeout: 10_000 });
     const scrollY = await page.evaluate(() => window.scrollY);
     expect(scrollY).toBe(0);
 

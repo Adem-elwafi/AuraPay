@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
-import { lazy, Suspense, useLayoutEffect, useRef, type JSX } from 'react'
+import { lazy, Suspense, useEffect, type JSX } from 'react'
 import Layout from './components/Layout'
+import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ThemeProvider } from './theme/ThemeProvider'
 import { LanguageProvider } from './context/LanguageContext'
@@ -11,6 +12,11 @@ const HomePage = lazy(() => import('./pages/HomePage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const RegisterPage = lazy(() => import('./pages/RegisterPage'))
 const Dashboard = lazy(() => import('./pages/DashBoard'))
+const TransactionsPage = lazy(() => import('./pages/TransactionsPage'))
+const TransfersPage = lazy(() => import('./pages/TransfersPage'))
+const CardsPage = lazy(() => import('./pages/CardsPage'))
+const BudgetsPage = lazy(() => import('./pages/BudgetsPage'))
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 
@@ -57,21 +63,32 @@ function RedirectIfAuthenticated({ children }: { children: JSX.Element }): JSX.E
   return children
 }
 
-/** Old sub-routes are now anchors on the dashboard. The query string (e.g. `?demo=true`) is kept. */
-function RedirectToSection({ hash }: { hash: string }) {
+/** Old sub-routes point at their new pages. The query string (e.g. `?demo=true`) is kept. */
+function LegacyRedirect({ to }: { to: string }) {
   const { search } = useLocation()
-  return <Navigate to={{ pathname: '/dashboard', search, hash }} replace />
+  return <Navigate to={{ pathname: to, search }} replace />
+}
+
+/** The current protected page. Keyed by path so a crashed page doesn't stay on screen after navigating. */
+function ProtectedPage() {
+  const { pathname } = useLocation()
+  return (
+    <ErrorBoundary key={pathname}>
+      <Suspense fallback={<PageSkeleton />}>
+        <Outlet />
+      </Suspense>
+    </ErrorBoundary>
+  )
 }
 
 /** A new page starts at the top. Hash changes and hash targets are left to the page itself. */
 function ScrollToTop() {
   const { pathname, hash } = useLocation()
-  const previousPathname = useRef(pathname)
 
-  useLayoutEffect(() => {
-    if (previousPathname.current === pathname) return
-    previousPathname.current = pathname
-    if (!hash) window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+  useEffect(() => {
+    if (hash) return
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+    document.documentElement.scrollTop = 0
   }, [pathname, hash])
 
   return null
@@ -113,21 +130,24 @@ function App() {
                       element={
                         <RequireAuth>
                           <Layout>
-                            <Suspense fallback={<PageSkeleton />}>
-                              <Outlet />
-                            </Suspense>
+                            <ProtectedPage />
                           </Layout>
                         </RequireAuth>
                       }
                     >
                       <Route path="/dashboard" element={<Dashboard />} />
+                      <Route path="/transactions" element={<TransactionsPage />} />
+                      <Route path="/transfers" element={<TransfersPage />} />
+                      <Route path="/cards" element={<CardsPage />} />
+                      <Route path="/budgets" element={<BudgetsPage />} />
+                      <Route path="/analytics" element={<AnalyticsPage />} />
                       <Route path="/profile" element={<ProfilePage />} />
                       <Route path="/settings" element={<SettingsPage />} />
                     </Route>
 
-                    <Route path="/dashboard/cartes" element={<RedirectToSection hash="#cards" />} />
-                    <Route path="/dashboard/transactions" element={<RedirectToSection hash="#transactions" />} />
-                    <Route path="/dashboard/profil" element={<Navigate to="/profile" replace />} />
+                    <Route path="/dashboard/cartes" element={<LegacyRedirect to="/cards" />} />
+                    <Route path="/dashboard/transactions" element={<LegacyRedirect to="/transactions" />} />
+                    <Route path="/dashboard/profil" element={<LegacyRedirect to="/profile" />} />
 
                     {/* Catch all - redirect to home */}
                     <Route path="*" element={<Navigate to="/" replace />} />

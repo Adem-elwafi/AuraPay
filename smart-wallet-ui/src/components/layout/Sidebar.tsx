@@ -6,6 +6,8 @@ import {
   CreditCard,
   History,
   BarChart3,
+  ArrowLeftRight,
+  Target,
   ChevronRight,
   Settings,
   User as UserIcon,
@@ -25,14 +27,11 @@ import { formatMoney } from "../../lib/format";
 import type { Language } from "../../lib/i18n";
 import { cn } from "../../lib/cn";
 import SyncStatusBadge from "../SyncStatusBadge";
-import {
-  jumpToDashboardSection,
-  openQuickAction,
-  openSyncCenter,
-  sectionFromHash,
-  useActiveDashboardSection,
-} from "../appEvents";
-import { getScrollBehavior } from "../../lib/scrollToAnchor";
+import { openQuickAction, openSyncCenter } from "../appEvents";
+import { useTr } from "../useTr";
+
+const getScrollBehavior = (): ScrollBehavior =>
+  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 import { usePreferences } from "../../context/PreferencesContext";
 import { db, getCurrentOwnerId } from "../../lib/db";
 
@@ -47,7 +46,6 @@ export interface SidebarProps {
 
 interface NavEntry {
   to: string;
-  hash: string;
   label: string;
   icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 }
@@ -73,10 +71,10 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
   const { user, wallet, logout } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
+  const tr = useTr();
   const { currency, monthlyBudget, discreetMode } = usePreferences();
   const asideRef = useRef<HTMLElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
-  const [activeSection, setActiveSection] = useActiveDashboardSection();
 
   // Drawer swipe: `sign` points toward the start edge (left in LTR, right in RTL)
   const swipeRef = useRef<{ x: number; y: number; sign: number; axis: "x" | "y" | null; distance: number } | null>(null);
@@ -156,31 +154,18 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
     };
   }, [collapsed, onCollapse]);
 
-  // Any navigation (links elsewhere, back/forward, hash jumps) closes the overlay and the drawer.
+  // Any navigation (links elsewhere, back/forward) closes the overlay and the drawer.
   useEffect(() => {
     onCollapse();
     onCloseMobile();
   }, [location.pathname, location.hash, onCollapse, onCloseMobile]);
 
-  const isLinkActive = (to: string, hash: string) => {
-    const isDashboardItem = to.split("#")[0] === "/dashboard";
-    if (!isDashboardItem) return location.pathname === to;
-    return location.pathname === "/dashboard" && activeSection === sectionFromHash(hash);
-  };
-
-  const handleNavClick = (e: MouseEvent, to: string, hash: string) => {
+  const handleNavClick = (e: MouseEvent, to: string) => {
     onCloseMobile();
     onCollapse();
     // Modified clicks (new tab, new window) keep the browser's behaviour
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (to.split("#")[0] !== location.pathname) return; // the router takes it from here
-    if (location.pathname === "/dashboard") {
-      e.preventDefault();
-      setActiveSection(sectionFromHash(hash));
-      jumpToDashboardSection(hash, navigate);
-    } else {
-      window.scrollTo({ top: 0, behavior: getScrollBehavior() });
-    }
+    if (to === location.pathname) window.scrollTo({ top: 0, behavior: getScrollBehavior() });
   };
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
@@ -229,15 +214,17 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
   };
 
   const mainNavItems: NavEntry[] = [
-    { to: "/dashboard", hash: "", label: t("nav_dashboard"), icon: LayoutDashboard },
-    { to: "/dashboard#transactions", hash: "#transactions", label: t("nav_transactions"), icon: History },
-    { to: "/dashboard#cards", hash: "#cards", label: t("nav_cards"), icon: CreditCard },
-    { to: "/dashboard#analytics", hash: "#analytics", label: t("nav_analytics"), icon: BarChart3 },
+    { to: "/dashboard", label: t("nav_dashboard"), icon: LayoutDashboard },
+    { to: "/transactions", label: t("nav_transactions"), icon: History },
+    { to: "/transfers", label: t("mode_p2p"), icon: ArrowLeftRight },
+    { to: "/cards", label: t("nav_cards"), icon: CreditCard },
+    { to: "/budgets", label: tr("nav_budgets", { fr: "Budgets", en: "Budgets", ar: "الميزانيات" }), icon: Target },
+    { to: "/analytics", label: t("nav_analytics"), icon: BarChart3 },
   ];
 
   const secondaryNavItems: NavEntry[] = [
-    { to: "/settings", hash: "", label: t("nav_settings"), icon: Settings },
-    { to: "/profile", hash: "", label: t("nav_profile"), icon: UserIcon },
+    { to: "/settings", label: t("nav_settings"), icon: Settings },
+    { to: "/profile", label: t("nav_profile"), icon: UserIcon },
   ];
 
   const displayName = user?.fullName || user?.username || "Membre";
@@ -245,14 +232,14 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
   const budgetRatio = monthlyBudget > 0 ? Math.min(100, Math.round((monthlySpent / monthlyBudget) * 100)) : 0;
   const money = (value: number) => (discreetMode ? "••••" : formatMoney(value, currency));
 
-  const renderNavItem = ({ to, hash, label, icon: Icon }: NavEntry, rail: boolean) => {
-    const active = isLinkActive(to, hash);
+  const renderNavItem = ({ to, label, icon: Icon }: NavEntry, rail: boolean) => {
+    const active = location.pathname === to;
     return (
       <li key={to}>
         <Link
           to={to}
-          replace={location.pathname === to.split("#")[0]}
-          onClick={(e) => handleNavClick(e, to, hash)}
+          replace={active}
+          onClick={(e) => handleNavClick(e, to)}
           aria-current={active ? "page" : undefined}
           aria-label={rail ? label : undefined}
           title={rail ? label : undefined}
@@ -409,7 +396,7 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
         >
           <Link
             to="/profile"
-            onClick={(e) => handleNavClick(e, "/profile", "")}
+            onClick={(e) => handleNavClick(e, "/profile")}
             className={cn("flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-0.5", FOCUS)}
             aria-label={rail ? t("nav_profile") : undefined}
             title={rail ? displayName : undefined}

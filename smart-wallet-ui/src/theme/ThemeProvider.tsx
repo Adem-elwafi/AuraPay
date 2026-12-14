@@ -29,6 +29,11 @@ function readStoredTheme(): Theme | null {
   }
 }
 
+/** OS preference, used only until a theme has been stored or set in the URL. */
+function readSystemTheme(): Theme | null {
+  return window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ? "dark" : null;
+}
+
 export interface ThemeProviderProps {
   defaultTheme?: Theme;
   children: ReactNode;
@@ -36,7 +41,7 @@ export interface ThemeProviderProps {
 
 /** Sets <html data-theme="…">; every token in styles/index.css follows it. */
 export function ThemeProvider({ defaultTheme = "emerald", children }: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(() => readStoredTheme() ?? defaultTheme);
+  const [theme, setTheme] = useState<Theme>(() => readStoredTheme() ?? readSystemTheme() ?? defaultTheme);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;

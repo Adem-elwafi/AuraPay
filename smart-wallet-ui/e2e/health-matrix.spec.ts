@@ -16,6 +16,11 @@ const MATRIX_CASES: MatrixCase[] = [
   { name: 'register-dark-ar', path: '/register', theme: 'dark', lang: 'ar' },
   { name: 'dashboard-light-fr', path: '/dashboard?demo=true', theme: 'emerald', lang: 'fr', authenticated: true },
   { name: 'dashboard-dark-ar', path: '/dashboard?demo=true', theme: 'dark', lang: 'ar', authenticated: true },
+  { name: 'transactions-light-fr', path: '/transactions', theme: 'emerald', lang: 'fr', authenticated: true },
+  { name: 'transfers-dark-fr', path: '/transfers', theme: 'dark', lang: 'fr', authenticated: true },
+  { name: 'cards-light-fr', path: '/cards', theme: 'emerald', lang: 'fr', authenticated: true },
+  { name: 'budgets-dark-ar', path: '/budgets', theme: 'dark', lang: 'ar', authenticated: true },
+  { name: 'analytics-light-fr', path: '/analytics', theme: 'emerald', lang: 'fr', authenticated: true },
   { name: 'settings-light-fr', path: '/settings', theme: 'emerald', lang: 'fr', authenticated: true },
   { name: 'profile-dark-fr', path: '/profile', theme: 'dark', lang: 'fr', authenticated: true },
 ];

@@ -79,7 +79,7 @@ export default function BalancePanel({
               <p className="tabular text-[13px] font-semibold text-[var(--text)]">{Math.round(usedPct)} %</p>
             </div>
             <ProgressBar value={usedPct} label={t('monthly_limit_used')} className="mt-3" />
-            <p className="mt-2.5 text-[12px] text-[var(--subtle)]">
+            <p className="mt-2.5 text-[12px] text-[var(--muted)]">
               <span className="tabular">{money(monthlySpent)}</span> {t('limit_spent_of')}{" "}
               <span className="tabular">{money(limit)}</span>
             </p>
@@ -109,7 +109,7 @@ export default function BalancePanel({
               onClick={toggleFreeze}
               className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-[13px] font-medium transition cursor-pointer ${
                 isFrozen
-                  ? "border-sky-500/30 bg-sky-500/10 text-sky-500 dark:text-sky-400"
+                  ? "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400"
                   : "border-[var(--line)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)]"
               }`}
             >
@@ -123,14 +123,14 @@ export default function BalancePanel({
               className="flex items-center gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--text)] transition hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)] cursor-pointer"
             >
               <Settings2 className="h-4 w-4 text-[var(--muted)]" aria-hidden />
-              {t('nav_settings')}
+              {tr("manage_cards", { fr: "Cartes", en: "Cards", ar: "البطاقات" })}
             </button>
           </div>
 
           <p className="mt-auto flex items-center gap-2 text-[12px] text-[var(--muted)]">
             {isFrozen ? (
               <>
-                <Lock className="h-3.5 w-3.5 text-sky-400" aria-hidden /> {t('card_frozen')}
+                <Lock className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" aria-hidden /> {t('card_frozen')}
               </>
             ) : (
               <>

@@ -261,7 +261,7 @@ export default function QuickTransfer({
             className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-xs text-[var(--text)]"
           >
             <span className="flex min-w-0 flex-1 items-center gap-2">
-              <Snowflake className="h-4 w-4 shrink-0 text-sky-500" aria-hidden />
+              <Snowflake className="h-4 w-4 shrink-0 text-sky-700 dark:text-sky-400" aria-hidden />
               {t("card_frozen_notice")}
             </span>
             <Button type="button" size="sm" variant="outline" onClick={toggleCardFrozen}>
@@ -350,7 +350,7 @@ export default function QuickTransfer({
           className={cn(
             "rounded-xl border bg-[var(--surface-2)] px-4 pb-3.5 pt-4 transition focus-within:bg-[var(--surface)]",
             overBalance || invalidAmount
-              ? "border-rose-400"
+              ? "border-[var(--negative)]"
               : "border-[var(--line)] focus-within:border-[var(--accent)]"
           )}
         >
@@ -424,7 +424,7 @@ export default function QuickTransfer({
         <p
           className={cn(
             "tabular text-[12px]",
-            overBalance ? "text-[var(--negative)]" : "text-[var(--subtle)]"
+            overBalance ? "text-[var(--negative)]" : "text-[var(--muted)]"
           )}
           aria-live="polite"
         >
@@ -446,7 +446,7 @@ export default function QuickTransfer({
         {status === "queued" ? (
           <div
             role="status"
-            className="flex h-12 items-center justify-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 text-center text-sm font-semibold text-amber-400"
+            className="flex h-12 items-center justify-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 text-center text-sm font-semibold text-amber-800 dark:text-amber-300"
           >
             <CloudOff className="h-4 w-4 shrink-0" />{" "}
             {tr("qt_queued", {
@@ -458,7 +458,7 @@ export default function QuickTransfer({
         ) : status === "done" ? (
           <div
             role="status"
-            className="flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--accent-15)] text-sm font-semibold text-[var(--accent-light)]"
+            className="flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--accent-15)] text-sm font-semibold text-emerald-800 dark:text-emerald-300"
           >
             <CheckCircle2 className="h-4 w-4" /> {t('op_success')}
           </div>

@@ -126,12 +126,24 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
   const accountMenuLabel = tr("account_menu", { fr: "Menu du compte", en: "Account menu", ar: "قائمة الحساب" });
 
   const getPageTitle = () => {
-    if (location.pathname === "/settings") return t("nav_settings");
-    if (location.pathname === "/profile") return t("nav_profile");
-    if (location.hash === "#transactions") return t("nav_transactions");
-    if (location.hash === "#cards") return t("nav_cards");
-    if (location.hash === "#analytics") return t("nav_analytics");
-    return t("nav_dashboard");
+    switch (location.pathname) {
+      case "/transactions":
+        return t("nav_transactions");
+      case "/transfers":
+        return t("mode_p2p");
+      case "/cards":
+        return t("nav_cards");
+      case "/budgets":
+        return tr("nav_budgets", { fr: "Budgets", en: "Budgets", ar: "الميزانيات" });
+      case "/analytics":
+        return t("nav_analytics");
+      case "/settings":
+        return t("nav_settings");
+      case "/profile":
+        return t("nav_profile");
+      default:
+        return t("nav_dashboard");
+    }
   };
 
   const getNotificationIcon = (type: string) => {

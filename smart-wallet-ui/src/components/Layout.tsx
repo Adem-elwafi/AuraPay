@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import Navbar from "./Navbar";
 import Sidebar from "./layout/Sidebar";
 import BottomNav from "./layout/BottomNav";
@@ -7,6 +8,7 @@ import PwaInstallPrompt from "./PwaInstallPrompt";
 import CommandPalette from "./CommandPalette";
 import SyncCenterDrawer from "./SyncCenterDrawer";
 import { useTr } from "./useTr";
+import { ErrorBoundary } from "./ui";
 
 export interface LayoutProps {
   children: ReactNode;
@@ -14,6 +16,7 @@ export interface LayoutProps {
 
 export default function Layout({ children }: LayoutProps) {
   const tr = useTr();
+  const { pathname } = useLocation();
   // md+: the sidebar is an icon rail by default and expands as an overlay above the content.
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -32,8 +35,7 @@ export default function Layout({ children }: LayoutProps) {
 
   return (
     <div className="relative min-h-screen bg-[var(--bg)] text-[var(--text)] selection:bg-[var(--accent-20)] selection:text-[var(--text)]">
-      {/* First focusable element. Focus is moved by script so the URL hash,
-          which drives the dashboard sections, is left untouched. */}
+      {/* First focusable element. Focus is moved by script so the URL hash is left untouched. */}
       <a
         href="#main-content"
         onClick={(e) => {
@@ -64,7 +66,8 @@ export default function Layout({ children }: LayoutProps) {
           the expanded sidebar floats above it, so the content never moves. */}
       <main id="main-content" tabIndex={-1} className="min-h-screen focus:outline-none px-4 pb-24 pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:px-6 sm:pt-[calc(env(safe-area-inset-top)+5.25rem)] md:pb-16 md:pe-6 md:ps-[6.75rem] md:pt-[calc(env(safe-area-inset-top)+6.25rem)] lg:pe-8">
         <div className="mx-auto max-w-7xl">
-          {children}
+          {/* A page crash shows a recovery card and leaves the navigation usable */}
+          <ErrorBoundary key={pathname}>{children}</ErrorBoundary>
         </div>
       </main>
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { AlertTriangle, CheckCircle2, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import Button from "./ui/Button";
+import Switch from "./ui/Switch";
 import { isDemoSession } from "./appEvents";
 import { useDialog } from "./useDialog";
 import { useTr, type Fallback } from "./useTr";
@@ -398,35 +399,19 @@ function DrawerBody({
           ))}
         </dl>
 
-        <button
-          type="button"
-          role="switch"
-          aria-checked={simulatedOffline}
-          onClick={() => setSimulateOffline(!simulatedOffline)}
-          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-4 text-start hover:border-[var(--accent)]"
-        >
-          <span>
-            <span className="block text-xs font-semibold">
-              {tr("settings_simulate_offline", { fr: "Simuler le mode hors-ligne", en: "Simulate offline", ar: "محاكاة عدم الاتصال" })}
-            </span>
-            <span className="mt-0.5 block text-[11px] text-[var(--muted)]">
-              {tr("settings_simulate_offline_hint", {
-                fr: "Les opérations restent en file jusqu’à la reconnexion.",
-                en: "Operations stay queued until you reconnect.",
-                ar: "تبقى العمليات في قائمة الانتظار حتى إعادة الاتصال.",
-              })}
-            </span>
-          </span>
-          <span
-            aria-hidden
-            className={cn(
-              "flex h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors",
-              simulatedOffline ? "justify-end bg-amber-500" : "justify-start bg-[var(--surface-3)]"
-            )}
-          >
-            <span className="h-5 w-5 rounded-full bg-white shadow" />
-          </span>
-        </button>
+        <Switch
+          checked={simulatedOffline}
+          onChange={setSimulateOffline}
+          tone="warning"
+          label={tr("settings_simulate_offline", { fr: "Simuler le mode hors-ligne", en: "Simulate offline", ar: "محاكاة عدم الاتصال" })}
+          title={tr("settings_simulate_offline", { fr: "Simuler le mode hors-ligne", en: "Simulate offline", ar: "محاكاة عدم الاتصال" })}
+          description={tr("settings_simulate_offline_hint", {
+            fr: "Les opérations restent en file jusqu’à la reconnexion.",
+            en: "Operations stay queued until you reconnect.",
+            ar: "تبقى العمليات في قائمة الانتظار حتى إعادة الاتصال.",
+          })}
+          className="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-4 hover:border-[var(--accent)]"
+        />
 
         <div className="flex flex-wrap gap-2">
           <Button

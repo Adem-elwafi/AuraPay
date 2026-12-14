@@ -2,9 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, 
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
+  BarChart3,
+  CreditCard,
   Eye,
   EyeOff,
+  History,
   Languages,
   LayoutDashboard,
   RefreshCw,
@@ -12,6 +16,7 @@ import {
   Send,
   Settings,
   SunMoon,
+  Target,
   User,
   Wifi,
   WifiOff,
@@ -23,22 +28,12 @@ import { useTr } from "./useTr";
 import { useLanguage } from "../context/LanguageContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { useTheme } from "../theme/ThemeProvider";
+import { resolveCategoryLabel } from "../core/categories";
 import { getTransactionHistory } from "../services/transaction.service";
 import type { TransactionResponse } from "../api/types";
 import { formatMoney, formatShortDate } from "../lib/format";
 import type { Language } from "../lib/i18n";
 import { cn } from "../lib/cn";
-
-const CATEGORY_KEYS: Record<string, string> = {
-  ALIMENTATION: "cat_food",
-  TRANSPORT: "cat_transport",
-  LOISIRS: "cat_leisure",
-  SHOPPING: "cat_shopping",
-  REVENUS: "cat_revenues",
-  AUTRE: "cat_other",
-};
-
-const NAME_FIELDS: Record<Language, string> = { fr: "nameFr", en: "nameEn", ar: "nameAr" };
 
 const LANGUAGE_NAMES: Record<Language, string> = { fr: "Français", en: "English", ar: "العربية" };
 
@@ -124,22 +119,8 @@ export default function CommandPalette() {
   }, [isOpen]);
 
   const categoryLabel = useCallback(
-    (category: string | null): string => {
-      if (!category) return t("cat_other");
-
-      // Preference categories are read defensively: objects, strings or missing
-      const list: unknown[] = Array.isArray(categories) ? categories : [];
-      for (const entry of list) {
-        if (!entry || typeof entry !== "object") continue;
-        const fields = entry as Record<string, unknown>;
-        if (fields.id !== category && fields.key !== category) continue;
-        const name = fields[NAME_FIELDS[language]] ?? fields.label;
-        if (typeof name === "string" && name) return name;
-      }
-
-      const i18nKey = CATEGORY_KEYS[category];
-      return i18nKey ? (t as (k: string) => string)(i18nKey) : category;
-    },
+    (category: string | null) =>
+      resolveCategoryLabel(category, Array.isArray(categories) ? categories : [], t, language),
     [categories, language, t]
   );
 
@@ -230,6 +211,18 @@ export default function CommandPalette() {
           )
         ),
       command("go-dashboard", t("nav_dashboard"), "dashboard home accueil", LayoutDashboard, () => navigate("/dashboard"), "navigation"),
+      command("go-transactions", t("nav_transactions"), "transactions history historique", History, () => navigate("/transactions"), "navigation"),
+      command("go-transfers", t("mode_p2p"), "transfers transfert virements p2p", ArrowLeftRight, () => navigate("/transfers"), "navigation"),
+      command("go-cards", t("nav_cards"), "cards cartes", CreditCard, () => navigate("/cards"), "navigation"),
+      command(
+        "go-budgets",
+        tr("nav_budgets", { fr: "Budgets", en: "Budgets", ar: "الميزانيات" }),
+        "budgets limits plafonds",
+        Target,
+        () => navigate("/budgets"),
+        "navigation"
+      ),
+      command("go-analytics", t("nav_analytics"), "analytics analyses statistics statistiques", BarChart3, () => navigate("/analytics"), "navigation"),
       command("go-settings", t("nav_settings"), "settings reglages parametres", Settings, () => navigate("/settings"), "navigation"),
       command("go-profile", t("nav_profile"), "profile profil account compte", User, () => navigate("/profile"), "navigation"),
     ];
@@ -285,7 +278,7 @@ export default function CommandPalette() {
             ? "••••"
             : formatMoney(isCredit ? tx.amount : -tx.amount, currency, undefined, { signed: true }),
           icon: isCredit ? ArrowDownLeft : ArrowUpRight,
-          run: () => navigate("/dashboard#transactions"),
+          run: () => navigate("/transactions"),
         };
       });
 
