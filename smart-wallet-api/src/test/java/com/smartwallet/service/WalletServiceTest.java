@@ -79,7 +79,7 @@ class WalletServiceTest {
         Transaction transaction = Transaction.builder()
                 .id(TX_ID)
                 .type(type)
-                .category(TransactionCategory.AUTRE)
+                .category(TransactionCategory.AUTRE.name())
                 .senderWallet(sender)
                 .receiverWallet(receiver)
                 .amount(new BigDecimal(amount))
@@ -280,5 +280,44 @@ class WalletServiceTest {
         assertThrows(IllegalArgumentException.class, () -> walletService.undoTransaction("alice", TX_ID));
 
         assertNothingChanged();
+    }
+
+    @Test
+    void createExpenseRejectsInsufficientBalanceConsistently() {
+        givenUser(alice);
+        when(walletRepository.findByUserIdForUpdate(alice.getUser().getId())).thenReturn(Optional.of(alice));
+
+        assertThrows(InsufficientBalanceException.class, () ->
+                walletService.createExpense("alice", new BigDecimal("150.000"), TransactionCategory.AUTRE, "Expensive"));
+        assertNothingChanged();
+    }
+
+    @Test
+    void expenseStoresNormalizedCustomCategoryAndMaySpendTheWholeBalance() {
+        givenUser(alice);
+        when(walletRepository.findByUserIdForUpdate(alice.getUser().getId())).thenReturn(Optional.of(alice));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertEquals("SPORT_CLUB", walletService
+                .createExpense("alice", new BigDecimal("100.000"), " sport_club ", "Abonnement", null).category());
+        assertAmount("0", alice.getBalance());
+    }
+
+    @Test
+    void categoryNormalizationDefaultsAndLimitsLength() {
+        assertEquals("AUTRE", TransactionCategory.normalize(null));
+        assertEquals("AUTRE", TransactionCategory.normalize("  "));
+        assertEquals("A".repeat(50), TransactionCategory.normalize(" " + "a".repeat(50) + " "));
+        assertThrows(IllegalArgumentException.class, () -> TransactionCategory.normalize("a".repeat(51)));
+    }
+
+    @Test
+    void expenseRequestAcceptsExtendedFrontendCategoriesLikeCafe() throws Exception {
+        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        com.smartwallet.dto.ExpenseRequest req = mapper.readValue(
+                "{\"amount\":10.500,\"category\":\"CAFE\",\"description\":\"Espresso\"}",
+                com.smartwallet.dto.ExpenseRequest.class
+        );
+        assertEquals("CAFE", req.category().toString());
     }
 }

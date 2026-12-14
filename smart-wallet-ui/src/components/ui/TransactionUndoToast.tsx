@@ -130,7 +130,7 @@ export const TransactionUndoToast: React.FC<TransactionUndoToastProps> = ({
                 type="button"
                 onClick={handleUndoClick}
                 disabled={isUndoing}
-                className="flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 px-3 py-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 transition shadow-sm cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 px-3 py-1.5 text-xs font-bold text-amber-800 dark:text-amber-300 transition shadow-sm cursor-pointer disabled:opacity-50"
               >
                 {isUndoing ? (
                   <>

@@ -143,7 +143,7 @@ export default function FlowAnalytics({
                   <span className="tabular font-semibold text-[var(--muted)]">{b.share} %</span>
                 </div>
                 <div className="mt-1.5">
-                  <ProgressBar value={b.share} />
+                  <ProgressBar value={b.share} label={b.label} />
                 </div>
               </li>
             ))}

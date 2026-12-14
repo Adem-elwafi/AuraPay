@@ -92,7 +92,7 @@ export default function Logo({ to = "/", compact = false, className, theme = "li
           <span
             className={cn(
               "text-[9px] font-semibold uppercase tracking-[0.2em] mt-0.5",
-              isDark ? "text-emerald-400/80" : "text-emerald-600"
+              isDark ? "text-emerald-300" : "text-emerald-800"
             )}
           >
             Smart Wallet

@@ -88,7 +88,7 @@ export default function BottomNav({ onQuickAction }: BottomNavProps) {
               }
             }}
             aria-label={tr("nav_quick_action", { fr: "Action rapide : dépense ou entrée", en: "Quick action: expense or income", ar: "إجراء سريع: مصروف أو دخل" })}
-            className="group relative flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent)] text-white shadow-sm ring-4 ring-[var(--surface)] hover:bg-[var(--accent-strong)] active:scale-95 transition-all duration-200 cursor-pointer"
+            className="group relative flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent)] text-[var(--accent-ink)] shadow-sm ring-4 ring-[var(--surface)] hover:brightness-110 active:scale-95 transition-all duration-200 cursor-pointer"
           >
             <Plus className="h-5 w-5 transition-transform duration-200 group-hover:rotate-90" aria-hidden />
           </button>

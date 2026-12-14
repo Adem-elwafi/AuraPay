@@ -21,7 +21,7 @@ public record TransactionResponse(
                 transaction.getAmount(),
                 transaction.getTimestamp(),
                 transaction.getType().toString(),
-                transaction.getCategory() != null ? transaction.getCategory().toString() : null,
+                transaction.getCategory(),
                 transaction.getDescription(),
                 transaction.getSenderWallet() != null ? transaction.getSenderWallet().getAccountNumber() : null,
                 transaction.getReceiverWallet() != null ? transaction.getReceiverWallet().getAccountNumber() : null

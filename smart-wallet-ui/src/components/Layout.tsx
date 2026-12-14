@@ -6,12 +6,14 @@ import AuraBackground from "./backgrounds/AuraBackground";
 import PwaInstallPrompt from "./PwaInstallPrompt";
 import CommandPalette from "./CommandPalette";
 import SyncCenterDrawer from "./SyncCenterDrawer";
+import { useTr } from "./useTr";
 
 export interface LayoutProps {
   children: ReactNode;
 }
 
 export default function Layout({ children }: LayoutProps) {
+  const tr = useTr();
   // md+: the sidebar is an icon rail by default and expands as an overlay above the content.
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -29,7 +31,20 @@ export default function Layout({ children }: LayoutProps) {
   }, []);
 
   return (
-    <div className="relative min-h-screen bg-[var(--bg)] text-[var(--text)] selection:bg-[var(--accent-20)] selection:text-[var(--accent-light)]">
+    <div className="relative min-h-screen bg-[var(--bg)] text-[var(--text)] selection:bg-[var(--accent-20)] selection:text-[var(--text)]">
+      {/* First focusable element. Focus is moved by script so the URL hash,
+          which drives the dashboard sections, is left untouched. */}
+      <a
+        href="#main-content"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[var(--z-toast)] focus:rounded-xl focus:border focus:border-[var(--line-strong)] focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[var(--text)] focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+      >
+        {tr("skip_to_content", { fr: "Aller au contenu", en: "Skip to content", ar: "تخطَّ إلى المحتوى" })}
+      </a>
+
       {/* Background Aura */}
       <AuraBackground variant="app" />
 
@@ -47,7 +62,7 @@ export default function Layout({ children }: LayoutProps) {
 
       {/* Main content: fixed offset for the icon rail on md+ (rail 4.5rem + 1rem inset + 1.25rem gutter);
           the expanded sidebar floats above it, so the content never moves. */}
-      <main className="min-h-screen px-4 pb-24 pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:px-6 sm:pt-[calc(env(safe-area-inset-top)+5.25rem)] md:pb-16 md:pe-6 md:ps-[6.75rem] md:pt-[calc(env(safe-area-inset-top)+6.25rem)] lg:pe-8">
+      <main id="main-content" tabIndex={-1} className="min-h-screen focus:outline-none px-4 pb-24 pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:px-6 sm:pt-[calc(env(safe-area-inset-top)+5.25rem)] md:pb-16 md:pe-6 md:ps-[6.75rem] md:pt-[calc(env(safe-area-inset-top)+6.25rem)] lg:pe-8">
         <div className="mx-auto max-w-7xl">
           {children}
         </div>

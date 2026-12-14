@@ -239,6 +239,11 @@ BEGIN
         RETURN v_existing;
     END IF;
 
+    -- Checked after the retry lookup: a replayed expense must return its row, not fail on the spent balance
+    IF p_type = 'DEBIT' AND v_wallet.balance < ROUND(p_amount, 3) THEN
+        RAISE EXCEPTION 'Insufficient balance';
+    END IF;
+
     UPDATE public.wallets
     SET balance = balance + CASE WHEN p_type = 'CREDIT' THEN p_amount ELSE -p_amount END,
         updated_at = NOW()
@@ -247,7 +252,7 @@ BEGIN
     INSERT INTO public.transactions (id, user_id, amount, type, category, description, payment_method, timestamp)
     VALUES (
         p_id, auth.uid(), p_amount, p_type,
-        COALESCE(p_category, 'AUTRE'),
+        COALESCE(NULLIF(UPPER(TRIM(p_category)), ''), 'AUTRE'),
         p_description,
         COALESCE(p_payment_method, 'Carte'),
         COALESCE(p_timestamp, NOW())

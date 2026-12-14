@@ -14,6 +14,7 @@ import {
 import type { DisplayTransaction, TransactionResponse } from "../api/types";
 import { getTransactionHistory } from "../services/transaction.service";
 import { isTransactionInflow } from "../services/analytics.service";
+import { buildCsv } from "../lib/csv";
 import { formatDateTime, formatMoney } from "../lib/format";
 import { useLanguage } from "../context/LanguageContext";
 import { usePreferences } from "../context/PreferencesContext";
@@ -303,14 +304,11 @@ const TransactionsList: React.FC<TransactionsListProps> = ({
         tx.category || "",
         tx.senderAccountNumber || "",
         tx.recipientAccountNumber || "",
-        `${isCredit ? "" : "-"}${tx.amount}`,
+        isCredit ? Number(tx.amount) : -Number(tx.amount),
       ];
     });
 
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((row) => row.map((val) => `"${String(val).replace(/"/g, '""')}"`).join(",")),
-    ].join("\n");
+    const csvContent = buildCsv(headers, rows);
 
     const blob = new Blob([new Uint8Array([0xef, 0xbb, 0xbf]), csvContent], {
       type: "text/csv;charset=utf-8;",
@@ -381,6 +379,7 @@ const TransactionsList: React.FC<TransactionsListProps> = ({
             <select
               value={selectedType}
               onChange={(e) => setSelectedType(e.target.value)}
+              aria-label={tr("tx_type_filter", { fr: "Type de transaction", ar: "نوع المعاملة", en: "Transaction type" })}
               className="rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--text)] outline-none transition hover:border-[var(--line-strong)] focus:border-[var(--accent)] cursor-pointer"
             >
               <option value="ALL" className="bg-[var(--surface)] text-[var(--text)]">{t("all_types")}</option>
@@ -392,6 +391,7 @@ const TransactionsList: React.FC<TransactionsListProps> = ({
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
+              aria-label={tr("tx_category_filter", { fr: "Catégorie", ar: "التصنيف", en: "Category" })}
               className="rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--text)] outline-none transition hover:border-[var(--line-strong)] focus:border-[var(--accent)] cursor-pointer"
             >
               <option value="ALL" className="bg-[var(--surface)] text-[var(--text)]">{t("all_categories")}</option>
@@ -465,7 +465,12 @@ const TransactionsList: React.FC<TransactionsListProps> = ({
       )}
 
       {/* Transactions List */}
-      <div className="flex flex-col gap-2 max-h-[460px] overflow-y-auto pe-1">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label={t("history_title")}
+        className="flex flex-col gap-2 max-h-[460px] overflow-y-auto pe-1 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+      >
         {filteredTransactions.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center text-[var(--subtle)]">
             <Receipt size={36} className="mb-3 opacity-40" aria-hidden />

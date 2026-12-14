@@ -33,9 +33,8 @@ public class Transaction {
     @Enumerated(EnumType.STRING)
     private TransactionType type;
 
-    @Column(nullable = false)
-    @Enumerated(EnumType.STRING)
-    private TransactionCategory category;
+    @Column(nullable = false, length = 50)
+    private String category;
 
     @Column(length = 255)
     private String description;

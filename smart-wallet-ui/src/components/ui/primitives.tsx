@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
+import { useLanguage } from "../../context/LanguageContext";
 import { cn } from "../../lib/cn";
 
 export type Tone = "accent" | "negative" | "neutral";
@@ -62,6 +63,8 @@ export interface DeltaProps {
  * Never relies on color alone.
  */
 export function Delta({ value, good = value >= 0, className }: DeltaProps) {
+  const { language } = useLanguage();
+  const locale = language === "en" ? "en-US" : language === "ar" ? "ar-TN" : "fr-FR";
   const up = value >= 0;
   const isNeutral = Math.abs(value) < 0.05;
   return (
@@ -73,7 +76,7 @@ export function Delta({ value, good = value >= 0, className }: DeltaProps) {
       )}
     >
       {up ? "↗" : "↘"} {up ? "+" : "−"}
-      {Math.abs(value).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %
+      {Math.abs(value).toLocaleString(locale, { maximumFractionDigits: 1 })} %
     </span>
   );
 }

@@ -139,9 +139,9 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
       case "success":
         return <CheckCircle2 className="h-4 w-4 text-[var(--accent)]" />;
       case "warning":
-        return <AlertTriangle className="h-4 w-4 text-amber-400" />;
+        return <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />;
       case "danger":
-        return <XCircle className="h-4 w-4 text-rose-400" />;
+        return <XCircle className="h-4 w-4 text-[var(--negative)]" />;
       default:
         return <Clock className="h-4 w-4 text-[var(--accent)]" />;
     }
@@ -168,9 +168,9 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
 
           {/* Page title */}
           <span aria-hidden className="hidden h-5 w-px bg-[var(--line)] md:block" />
-          <h1 className="min-w-0 truncate text-sm font-semibold tracking-tight text-[var(--text)]">
+          <span className="min-w-0 truncate text-sm font-semibold tracking-tight text-[var(--text)]">
             {getPageTitle()}
-          </h1>
+          </span>
         </div>
 
         {/* Right Section: status pills, Global Search, Notifications & Profile */}
@@ -260,7 +260,7 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
                   {notifications.length > 0 && (
                     <button
                       onClick={clearNotifications}
-                      className="text-[11px] font-medium text-[var(--muted)] hover:text-rose-400 transition-colors cursor-pointer"
+                      className="text-[11px] font-medium text-[var(--muted)] hover:text-[var(--negative)] transition-colors cursor-pointer"
                     >
                       {tr("clear_all", { fr: "Effacer tout", en: "Clear all", ar: "مسح الكل" })}
                     </button>
@@ -283,7 +283,7 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
                         className={cn(
                           "flex gap-3 rounded-2xl p-3 border transition-all duration-200",
                           notif.read
-                            ? "border-[var(--line)] bg-[var(--surface-2)] opacity-80"
+                            ? "border-[var(--line)] bg-[var(--surface-2)]"
                             : "border-[var(--accent-25)] bg-[var(--accent-10)]"
                         )}
                       >
@@ -297,7 +297,7 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
                           <p className="text-[11px] text-[var(--muted)] leading-relaxed mt-0.5">
                             {notif.message}
                           </p>
-                          <span className="mt-1 block text-[10px] text-[var(--muted)] opacity-75">
+                          <span className="mt-1 block text-[10px] text-[var(--muted)]">
                             {new Date(notif.timestamp).toLocaleTimeString([], {
                               hour: "2-digit",
                               minute: "2-digit",

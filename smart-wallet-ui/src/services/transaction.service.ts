@@ -21,12 +21,6 @@ const getActiveCurrency = (): string => {
   return 'TND';
 };
 
-const isMissingRpcError = (error: unknown, rpcName: string): boolean => {
-  if (!error || typeof error !== 'object') return false;
-  const errObj = error as { code?: string; message?: string };
-  return errObj.code === 'PGRST202' || String(errObj.message || '').includes(rpcName);
-};
-
 const makeClientUuid = () => `tx_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
 /**
@@ -51,111 +45,21 @@ export const initiateTransfer = async (transferRequest: TransferRequest): Promis
         p_timestamp: nowIso,
       });
 
-      if (!rpcError) {
-        const row = (rpcData && typeof rpcData === 'object' ? rpcData : {}) as Record<string, unknown>;
-        return {
-          id: (row.id as string | number) || clientUuid,
-          amount: Number(row.amount ?? transferRequest.amount),
-          timestamp: String(row.timestamp || nowIso),
-          type: 'DEBIT',
-          category: 'AUTRE',
-          description: String(row.description || transferRequest.description || 'Virement sortant'),
-          senderAccountNumber: (row.sender_account_number as string | null) ?? null,
-          recipientAccountNumber:
-            (row.recipient_account_number as string | null) ?? transferRequest.recipientAccountNumber,
-        };
-      }
-
-      if (!isMissingRpcError(rpcError, 'transfer_funds_rpc')) {
+      if (rpcError) {
         throw new Error(rpcError.message || 'Échec du virement.');
       }
 
-      // Safe PGRST202 fallback: DB trigger `tr_update_wallet_balance` updates wallet balances on INSERT
-      let { data: senderWallet } = await supabase
-        .from('wallets')
-        .select('*')
-        .eq('user_id', session.user.id)
-        .maybeSingle();
-
-      if (!senderWallet) {
-        const newAcc = `SW-${Math.floor(1000000000 + Math.random() * 9000000000)}`;
-        const { data: created } = await supabase
-          .from('wallets')
-          .insert({
-            user_id: session.user.id,
-            balance: 1000.0,
-            currency: getActiveCurrency(),
-            account_number: newAcc,
-          })
-          .select('*')
-          .single();
-        senderWallet = created;
-      }
-
-      const senderBalance = Number(senderWallet?.balance) || 0;
-      if (senderBalance < transferRequest.amount) {
-        throw new Error('Solde insuffisant pour effectuer ce virement.');
-      }
-
-      const cleanRecipient = transferRequest.recipientAccountNumber.replace(/\s+/g, '').toUpperCase();
-      const { data: allWallets } = await supabase.from('wallets').select('*');
-      const recipientWallet = allWallets?.find(
-        (w) => (w.account_number || '').replace(/\s+/g, '').toUpperCase() === cleanRecipient
-      );
-
-      if (!recipientWallet) {
-        throw new Error('Numéro de compte destinataire introuvable.');
-      }
-
-      if (recipientWallet.user_id === session.user.id) {
-        throw new Error('Vous ne pouvez pas effectuer de virement vers votre propre compte.');
-      }
-
-      const { data: txRow, error: txError } = await supabase
-        .from('transactions')
-        .insert({
-          id: clientUuid,
-          user_id: session.user.id,
-          amount: transferRequest.amount,
-          type: 'DEBIT',
-          category: 'AUTRE',
-          description: transferRequest.description || 'Virement sortant',
-          payment_method: 'Virement',
-          sender_account_number: senderWallet?.account_number || null,
-          recipient_account_number: recipientWallet.account_number || null,
-          timestamp: nowIso,
-          created_at: nowIso,
-        })
-        .select('*')
-        .single();
-
-      if (txError) throw new Error(txError.message || 'Échec du virement.');
-
-      const { error: creditError } = await supabase.from('transactions').insert({
-        id: makeClientUuid(),
-        user_id: recipientWallet.user_id,
-        amount: transferRequest.amount,
-        type: 'CREDIT',
-        category: 'REVENUS',
-        description: `Virement reçu de ${senderWallet?.account_number || 'SmartWallet'}`,
-        payment_method: 'Virement',
-        sender_account_number: senderWallet?.account_number || null,
-        recipient_account_number: recipientWallet.account_number || null,
-        timestamp: nowIso,
-        created_at: nowIso,
-      });
-
-      if (creditError) throw new Error(creditError.message || 'Échec crédit destinataire.');
-
+      const row = (rpcData && typeof rpcData === 'object' ? rpcData : {}) as Record<string, unknown>;
       return {
-        id: txRow?.id || clientUuid,
-        amount: transferRequest.amount,
-        timestamp: txRow?.timestamp || nowIso,
+        id: (row.id as string | number) || clientUuid,
+        amount: Number(row.amount ?? transferRequest.amount),
+        timestamp: String(row.timestamp || nowIso),
         type: 'DEBIT',
         category: 'AUTRE',
-        description: transferRequest.description || 'Virement sortant',
-        senderAccountNumber: senderWallet?.account_number || null,
-        recipientAccountNumber: recipientWallet.account_number || null,
+        description: String(row.description || transferRequest.description || 'Virement sortant'),
+        senderAccountNumber: (row.sender_account_number as string | null) ?? null,
+        recipientAccountNumber:
+          (row.recipient_account_number as string | null) ?? transferRequest.recipientAccountNumber,
       };
     }
   }
@@ -288,79 +192,19 @@ export const createExpense = async (expenseRequest: ExpenseRequest): Promise<Tra
         p_timestamp: nowIso,
       });
 
-      if (!rpcError) {
-        const row = (rpcData && typeof rpcData === 'object' ? rpcData : {}) as Record<string, unknown>;
-        return {
-          id: (row.id as string | number) || clientUuid,
-          amount: Number(row.amount ?? expenseRequest.amount),
-          timestamp: String(row.timestamp || nowIso),
-          type: 'DEBIT',
-          category: (row.category as TransactionCategory) || expenseRequest.category,
-          description: String(row.description || expenseRequest.description || 'Dépense personnelle'),
-          senderAccountNumber: (row.sender_account_number as string | null) ?? null,
-          recipientAccountNumber: null,
-        };
-      }
-
-      if (!isMissingRpcError(rpcError, 'record_transaction_rpc')) {
+      if (rpcError) {
         throw new Error(rpcError.message || 'Échec de la dépense.');
       }
 
-      // Safe PGRST202 fallback (trigger updates wallet balance on INSERT)
-      let { data: wallet } = await supabase
-        .from('wallets')
-        .select('*')
-        .eq('user_id', session.user.id)
-        .maybeSingle();
-
-      if (!wallet) {
-        const newAcc = `SW-${Math.floor(1000000000 + Math.random() * 9000000000)}`;
-        const { data: created } = await supabase
-          .from('wallets')
-          .insert({
-            user_id: session.user.id,
-            balance: 1000.0,
-            currency: getActiveCurrency(),
-            account_number: newAcc,
-          })
-          .select('*')
-          .single();
-        wallet = created;
-      }
-
-      const currentBalance = Number(wallet?.balance) || 0;
-      if (currentBalance < expenseRequest.amount) {
-        throw new Error('Solde insuffisant pour effectuer cette dépense.');
-      }
-
-      const { data: txRow, error: txError } = await supabase
-        .from('transactions')
-        .insert({
-          id: clientUuid,
-          user_id: session.user.id,
-          amount: expenseRequest.amount,
-          type: 'DEBIT',
-          category: expenseRequest.category,
-          description: expenseRequest.description || 'Dépense personnelle',
-          payment_method: 'Carte',
-          sender_account_number: wallet?.account_number || null,
-          recipient_account_number: null,
-          timestamp: nowIso,
-          created_at: nowIso,
-        })
-        .select('*')
-        .single();
-
-      if (txError) throw new Error(txError.message || 'Échec de la dépense.');
-
+      const row = (rpcData && typeof rpcData === 'object' ? rpcData : {}) as Record<string, unknown>;
       return {
-        id: txRow?.id || clientUuid,
-        amount: expenseRequest.amount,
-        timestamp: txRow?.timestamp || nowIso,
+        id: (row.id as string | number) || clientUuid,
+        amount: Number(row.amount ?? expenseRequest.amount),
+        timestamp: String(row.timestamp || nowIso),
         type: 'DEBIT',
-        category: expenseRequest.category,
-        description: expenseRequest.description || 'Dépense personnelle',
-        senderAccountNumber: wallet?.account_number || null,
+        category: (row.category as TransactionCategory) || expenseRequest.category,
+        description: String(row.description || expenseRequest.description || 'Dépense personnelle'),
+        senderAccountNumber: (row.sender_account_number as string | null) ?? null,
         recipientAccountNumber: null,
       };
     }
@@ -494,75 +338,20 @@ export const createDeposit = async (depositRequest: DepositRequest): Promise<Tra
         p_timestamp: nowIso,
       });
 
-      if (!rpcError) {
-        const row = (rpcData && typeof rpcData === 'object' ? rpcData : {}) as Record<string, unknown>;
-        return {
-          id: (row.id as string | number) || clientUuid,
-          amount: Number(row.amount ?? depositRequest.amount),
-          timestamp: String(row.timestamp || nowIso),
-          type: 'CREDIT',
-          category: 'REVENUS',
-          description: String(row.description || depositRequest.description || 'Dépôt de fonds'),
-          senderAccountNumber: null,
-          recipientAccountNumber: (row.recipient_account_number as string | null) ?? null,
-        };
-      }
-
-      if (!isMissingRpcError(rpcError, 'record_transaction_rpc')) {
+      if (rpcError) {
         throw new Error(rpcError.message || 'Échec du dépôt.');
       }
 
-      // Safe PGRST202 fallback (trigger updates wallet balance on INSERT)
-      let { data: wallet } = await supabase
-        .from('wallets')
-        .select('*')
-        .eq('user_id', session.user.id)
-        .maybeSingle();
-
-      if (!wallet) {
-        const newAcc = `SW-${Math.floor(1000000000 + Math.random() * 9000000000)}`;
-        const { data: created } = await supabase
-          .from('wallets')
-          .insert({
-            user_id: session.user.id,
-            balance: 1000.0,
-            currency: getActiveCurrency(),
-            account_number: newAcc,
-          })
-          .select('*')
-          .single();
-        wallet = created;
-      }
-
-      const { data: txRow, error: txError } = await supabase
-        .from('transactions')
-        .insert({
-          id: clientUuid,
-          user_id: session.user.id,
-          amount: depositRequest.amount,
-          type: 'CREDIT',
-          category: 'REVENUS',
-          description: depositRequest.description || 'Dépôt de fonds',
-          payment_method: 'Carte',
-          sender_account_number: null,
-          recipient_account_number: wallet?.account_number || null,
-          timestamp: nowIso,
-          created_at: nowIso,
-        })
-        .select('*')
-        .single();
-
-      if (txError) throw new Error(txError.message || 'Échec du dépôt.');
-
+      const row = (rpcData && typeof rpcData === 'object' ? rpcData : {}) as Record<string, unknown>;
       return {
-        id: txRow?.id || clientUuid,
-        amount: depositRequest.amount,
-        timestamp: txRow?.timestamp || nowIso,
+        id: (row.id as string | number) || clientUuid,
+        amount: Number(row.amount ?? depositRequest.amount),
+        timestamp: String(row.timestamp || nowIso),
         type: 'CREDIT',
         category: 'REVENUS',
-        description: depositRequest.description || 'Dépôt de fonds',
+        description: String(row.description || depositRequest.description || 'Dépôt de fonds'),
         senderAccountNumber: null,
-        recipientAccountNumber: wallet?.account_number || null,
+        recipientAccountNumber: (row.recipient_account_number as string | null) ?? null,
       };
     }
   }
@@ -683,57 +472,8 @@ export const undoTransaction = async (transactionId: string | number): Promise<v
         p_tx_id: idStr,
       });
 
-      if (!rpcError) return;
-
-      if (!isMissingRpcError(rpcError, 'undo_transaction_rpc')) {
+      if (rpcError) {
         throw new Error(rpcError.message || "Impossible d'annuler cette transaction.");
-      }
-
-      // Safe PGRST202 fallback
-      const { data: tx, error: fetchError } = await supabase
-        .from('transactions')
-        .select('*')
-        .eq('id', idStr)
-        .eq('user_id', session.user.id)
-        .maybeSingle();
-
-      if (fetchError) {
-        throw new Error(fetchError.message || 'Erreur lors de la recherche de la transaction.');
-      }
-      if (!tx) {
-        throw new Error('Transaction introuvable.');
-      }
-
-      const { error: deleteError } = await supabase
-        .from('transactions')
-        .delete()
-        .eq('id', idStr)
-        .eq('user_id', session.user.id);
-
-      if (deleteError) {
-        throw new Error(deleteError.message || "Impossible de supprimer la transaction.");
-      }
-
-      const { data: wallet } = await supabase
-        .from('wallets')
-        .select('*')
-        .eq('user_id', session.user.id)
-        .maybeSingle();
-
-      if (wallet) {
-        const decimals = getCurrencyDecimals(wallet.currency || 'TND');
-        const currentBal = Number(wallet.balance) || 0;
-        const amt = Number(tx.amount) || 0;
-        const newBal = tx.type === 'DEBIT' ? addMoney(currentBal, amt, decimals) : subMoney(currentBal, amt, decimals);
-
-        const { error: walletError } = await supabase
-          .from('wallets')
-          .update({ balance: newBal, updated_at: new Date().toISOString() })
-          .eq('user_id', session.user.id);
-
-        if (walletError) {
-          throw new Error(walletError.message || 'Impossible de mettre à jour le solde.');
-        }
       }
       return;
     }

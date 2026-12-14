@@ -1,6 +1,7 @@
 package com.smartwallet.controller;
 
 import com.smartwallet.dto.ProfileResponse;
+import com.smartwallet.dto.UpdatePasswordRequest;
 import com.smartwallet.dto.UpdateProfileRequest;
 import com.smartwallet.model.User;
 import com.smartwallet.repository.UserRepository;
@@ -8,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,7 +21,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class ProfileController {
 
+    private static final int MIN_PASSWORD_LENGTH = 8;
+
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @GetMapping("/me")
     public ResponseEntity<ProfileResponse> getMyProfile(Authentication authentication) {
@@ -50,6 +55,28 @@ public class ProfileController {
 
         User savedUser = userRepository.save(user);
         return ResponseEntity.status(HttpStatus.OK).body(ProfileResponse.fromUser(savedUser));
+    }
+
+    @PutMapping("/password")
+    public ResponseEntity<Void> updateMyPassword(
+            Authentication authentication,
+            @RequestBody UpdatePasswordRequest request
+    ) {
+        User user = getCurrentUser(authentication);
+
+        String currentPassword = request.getCurrentPassword();
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new IllegalArgumentException("Current password is incorrect");
+        }
+
+        String newPassword = request.getNewPassword();
+        if (newPassword == null || newPassword.isBlank() || newPassword.length() < MIN_PASSWORD_LENGTH) {
+            throw new IllegalArgumentException("New password must be at least " + MIN_PASSWORD_LENGTH + " characters");
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+        return ResponseEntity.ok().build();
     }
 
     private User getCurrentUser(Authentication authentication) {

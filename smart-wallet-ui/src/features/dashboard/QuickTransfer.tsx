@@ -99,8 +99,8 @@ export default function QuickTransfer({
 
   const value = parseLocalizedAmount(amount);
   const remaining = mode === "deposit" ? currentBalance + value : currentBalance - value;
-  // Les dépenses en espèces ne sont pas bloquées même avec solde virtuel à 0
-  const overBalance = mode === "p2p" && value > currentBalance;
+  // Every debit (transfer or expense) must be covered by the available balance
+  const overBalance = (mode === "p2p" || mode === "expense") && value > currentBalance;
   const needsRecipient = mode === "p2p";
   const isFrozen = cardFrozen && mode === "expense";
   const invalidAmount = amount.trim() !== "" && !hasValidPrecision(value, currency);

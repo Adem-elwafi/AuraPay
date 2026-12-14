@@ -49,6 +49,7 @@ import { resetDemoData } from "../lib/demoData";
 import { formatMoney } from "../lib/format";
 import { getCurrencyDecimals, parseLocalizedAmount } from "../lib/money";
 import { cn } from "../lib/cn";
+import { buildCsv } from "../lib/csv";
 import { getSupabaseConfig, setCustomSupabaseConfig, clearCustomSupabaseConfig } from "../lib/supabase";
 
 const ICONS: Record<string, LucideIcon> = {
@@ -114,12 +115,6 @@ function downloadFile(content: string, type: string, filename: string) {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
-
-/** Quotes a CSV cell and neutralises spreadsheet formulas (descriptions can come from other users). */
-const csvCell = (value: string) => {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return `"${safe.replace(/"/g, '""')}"`;
-};
 
 export default function SettingsPage() {
   const { t, language, setLanguage, isRtl } = useLanguage();
@@ -261,17 +256,17 @@ export default function SettingsPage() {
       const decimals = getCurrencyDecimals(currency);
       const headers = ["ID", "Date", "Type", "Amount", "Currency", "Category", "Description", "Sender", "Recipient"];
       const rows = txs.map((tx) => [
-        csvCell(String(tx.id)),
+        tx.id,
         tx.timestamp,
         tx.type,
         Number(tx.amount).toFixed(decimals),
         currency,
-        csvCell(tx.category || ""),
-        csvCell(tx.description || ""),
-        csvCell(tx.senderAccountNumber || ""),
-        csvCell(tx.recipientAccountNumber || ""),
+        tx.category,
+        tx.description,
+        tx.senderAccountNumber,
+        tx.recipientAccountNumber,
       ]);
-      const csv = "﻿" + [headers.join(";"), ...rows.map((r) => r.join(";"))].join("\n");
+      const csv = "\uFEFF" + buildCsv(headers, rows, ";");
       downloadFile(csv, "text/csv;charset=utf-8;", `smartwallet-export-${today()}.csv`);
     } catch (err) {
       exportFailed(err);
@@ -396,7 +391,7 @@ export default function SettingsPage() {
                       className={choiceClass(currency === item.code)}
                     >
                       <span className="text-sm font-bold">{item.code}</span>
-                      <span className="text-[10px] opacity-75 mt-0.5">{item.desc}</span>
+                      <span className="text-[10px] mt-0.5 text-[var(--muted)]">{item.desc}</span>
                     </button>
                   ))}
                 </div>
@@ -561,7 +556,7 @@ export default function SettingsPage() {
                     className={cn(
                       "rounded-lg px-2 py-1 text-[11px] font-semibold transition cursor-pointer",
                       cat.enabled
-                        ? "bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/25"
+                        ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/25"
                         : "bg-neutral-500/20 text-[var(--muted)] hover:bg-neutral-500/30"
                     )}
                   >
@@ -571,7 +566,7 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => void handleDeleteCategory(cat.id, label)}
-                      className="p-1 text-rose-400 hover:text-rose-300 transition cursor-pointer"
+                      className="p-1 text-[var(--negative)] hover:opacity-80 transition cursor-pointer"
                       title={t("delete")}
                       aria-label={`${t("delete")} ${label}`}
                     >
@@ -653,7 +648,9 @@ export default function SettingsPage() {
               <div
                 className={cn(
                   "h-10 w-10 rounded-xl grid place-items-center shrink-0",
-                  supabaseConfig.isConfigured ? "bg-emerald-500/15 text-emerald-500" : "bg-amber-500/15 text-amber-500"
+                  supabaseConfig.isConfigured
+                    ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
+                    : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
                 )}
               >
                 {supabaseConfig.isConfigured ? <Cloud className="h-5 w-5" /> : <CloudOff className="h-5 w-5" />}
@@ -751,7 +748,9 @@ export default function SettingsPage() {
                 <span
                   className={cn(
                     "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold",
-                    isOnline && hasCloudConnection ? "bg-emerald-500/15 text-emerald-500" : "bg-amber-500/15 text-amber-500"
+                    isOnline && hasCloudConnection
+                      ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
+                      : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
                   )}
                 >
                   <span className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -759,7 +758,7 @@ export default function SettingsPage() {
                 </span>
               </div>
               {pendingCount > 0 && (
-                <p className="text-xs font-semibold text-amber-500 mt-2">
+                <p className="text-xs font-semibold text-amber-800 dark:text-amber-300 mt-2">
                   {pendingCount} {t("sync_pending_count")}
                 </p>
               )}
@@ -818,7 +817,7 @@ export default function SettingsPage() {
         {/* Danger Zone */}
         <div className="mt-6 rounded-2xl border border-rose-500/30 bg-rose-500/5 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2 text-rose-400 font-bold text-xs uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-[var(--negative)] font-bold text-xs uppercase tracking-wider">
               <ShieldAlert className="h-4 w-4" />
               {tr("settings_danger_zone", { fr: "Zone Critique", ar: "منطقة حساسة", en: "Danger Zone" })}
             </div>

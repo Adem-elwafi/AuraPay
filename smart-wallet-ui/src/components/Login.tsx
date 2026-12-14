@@ -240,7 +240,7 @@ export default function Login() {
             variant="primary"
             size="md"
             loading={loading}
-            className="min-h-[46px] w-full sm:w-auto px-10 rounded-xl bg-[#10b981] hover:bg-[#059669] text-white text-sm font-bold tracking-wide shadow-lg shadow-emerald-500/25 active:scale-[0.98] transition-all"
+            className="min-h-[46px] w-full sm:w-auto px-10 rounded-xl text-sm font-bold tracking-wide shadow-lg shadow-emerald-500/25 active:scale-[0.98] transition-all"
           >
             {loading ? t("processing") : t("login_button")}
           </Button>

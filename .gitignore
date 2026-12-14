@@ -44,6 +44,12 @@ smart-wallet-ui/public/logo-preview.html
 
 # Test & build output
 coverage/
+playwright-report/
+test-results/
+blob-report/
+smart-wallet-ui/playwright-report/
+smart-wallet-ui/test-results/
+smart-wallet-ui/src/node_modules/
 *.tsbuildinfo
 
 # OS files

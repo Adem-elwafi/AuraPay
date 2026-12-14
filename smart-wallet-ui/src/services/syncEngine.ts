@@ -366,42 +366,9 @@ class SyncEngine {
     });
 
     if (rpcError) {
-      const isMissingRpc =
-        rpcError.code === 'PGRST202' ||
-        String(rpcError.message || '').includes('record_transaction_rpc');
-
-      if (!isMissingRpc) {
-        throw new Error(rpcError.message || 'Échec de synchronisation RPC.');
-      }
-
-      // Safe fallback for older Supabase schemas without RPC:
-      // Idempotent upsert ONLY (do NOT mutate wallets.balance client-side; DB trigger handles balance).
-      const { data: upsertData, error: upsertError } = await supabase
-        .from('transactions')
-        .upsert(
-          {
-            id: item.clientUuid,
-            user_id: userId,
-            amount: txAmount,
-            type: txType,
-            category: txCategory,
-            description: txDescription,
-            payment_method: txPaymentMethod,
-            timestamp: txTimestamp,
-            created_at: payload.localCreatedAt || txTimestamp,
-          },
-          { onConflict: 'id' }
-        )
-        .select('id')
-        .single();
-
-      if (upsertError) {
-        throw new Error(upsertError.message || 'Échec de synchronisation Cloud.');
-      }
-      if (upsertData?.id) {
-        remoteId = String(upsertData.id);
-      }
-    } else if (rpcData && typeof rpcData === 'object' && 'id' in rpcData) {
+      throw new Error(rpcError.message || 'Échec de synchronisation RPC.');
+    }
+    if (rpcData && typeof rpcData === 'object' && 'id' in rpcData) {
       remoteId = String((rpcData as { id: string | number }).id);
     }
 

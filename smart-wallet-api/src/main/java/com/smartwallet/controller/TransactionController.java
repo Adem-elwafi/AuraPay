@@ -11,6 +11,7 @@ import com.smartwallet.repository.UserRepository;
 import com.smartwallet.repository.WalletRepository;
 import com.smartwallet.service.WalletService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/v1/transactions")
 @RequiredArgsConstructor
+@Slf4j
 public class TransactionController {
 
     private final WalletService walletService;
@@ -50,8 +52,7 @@ public class TransactionController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(new ErrorResponse("User not found: " + e.getMessage()));
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ErrorResponse("Transfer failed: " + e.getMessage()));
+            return internalError("Transfer failed", e);
         }
     }
 
@@ -81,8 +82,7 @@ public class TransactionController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(new ErrorResponse("User not found"));
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ErrorResponse("Failed to retrieve transactions: " + e.getMessage()));
+            return internalError("Failed to retrieve transactions", e);
         }
     }
 
@@ -111,8 +111,7 @@ public class TransactionController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(new ErrorResponse("User not found: " + e.getMessage()));
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ErrorResponse("Expense creation failed: " + e.getMessage()));
+            return internalError("Expense creation failed", e);
         }
     }
 
@@ -135,8 +134,7 @@ public class TransactionController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(new ErrorResponse("User not found: " + e.getMessage()));
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ErrorResponse("Deposit failed: " + e.getMessage()));
+            return internalError("Deposit failed", e);
         }
     }
 
@@ -154,14 +152,20 @@ public class TransactionController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(new ErrorResponse("User not found: " + e.getMessage()));
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ErrorResponse("Failed to undo transaction: " + e.getMessage()));
+            return internalError("Failed to undo transaction", e);
         }
     }
 
     @PostMapping("/{id}/undo")
     public ResponseEntity<?> undoTransactionPost(Authentication authentication, @PathVariable Long id) {
         return deleteTransaction(authentication, id);
+    }
+
+    // Erreur inattendue : détail journalisé, jamais renvoyé au client
+    private ResponseEntity<ErrorResponse> internalError(String message, Exception e) {
+        log.error(message, e);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(new ErrorResponse(message));
     }
 
     /**

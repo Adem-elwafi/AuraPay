@@ -230,6 +230,16 @@ export default function DashboardPage() {
     };
   }, []);
 
+  // Publish this month's spending for the Sidebar progress bar
+  useEffect(() => {
+    if (!dashboardStats) return;
+    window.dispatchEvent(
+      new CustomEvent("vaultis-stats-updated", {
+        detail: { monthlySpent: dashboardStats?.totalExpenses ?? 0 },
+      })
+    );
+  }, [dashboardStats?.totalExpenses, dashboardStats]);
+
   // Full-page spinner: the sections only exist once this is false
   const initializing =
     sessionLoading || ((txLoading || analyticsLoading) && displayedTransactions.length === 0 && !dashboardStats);

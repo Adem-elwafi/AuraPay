@@ -8,9 +8,9 @@ export type ButtonSize = "sm" | "md" | "lg" | "icon";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    "bg-[var(--accent)] text-white font-semibold hover:bg-[var(--accent-strong)] active:scale-[0.98]",
+    "bg-[var(--accent)] text-[var(--accent-ink)] font-semibold hover:brightness-110 active:scale-[0.98]",
   lime:
-    "bg-[var(--accent)] text-white font-semibold hover:bg-[var(--accent-strong)] active:scale-[0.98]",
+    "bg-[var(--accent)] text-[var(--accent-ink)] font-semibold hover:brightness-110 active:scale-[0.98]",
   light:
     "border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-2)] active:scale-[0.98]",
   subtle:
@@ -20,7 +20,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   ghost:
     "text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]",
   danger:
-    "border border-rose-500/30 bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 hover:border-rose-500/50",
+    "border border-rose-500/30 bg-[var(--negative-15)] text-[var(--negative)] hover:border-rose-500/50",
 };
 
 const SIZES: Record<ButtonSize, string> = {

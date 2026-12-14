@@ -127,7 +127,7 @@ public class WalletService {
                 .amount(amount)
                 .timestamp(LocalDateTime.now())
                 .type(Transaction.TransactionType.DEBIT)
-                .category(TransactionCategory.AUTRE)
+                .category(TransactionCategory.AUTRE.name())
                 .description(transferRequest.description())
                 .senderWallet(senderWallet)
                 .receiverWallet(receiverWallet)
@@ -144,16 +144,13 @@ public class WalletService {
 
     @Transactional
     public TransactionResponse createExpense(String username, BigDecimal amount, TransactionCategory category, String description) {
-        return createExpense(username, amount, category, description, null);
+        return createExpense(username, amount, category.name(), description, null);
     }
 
     @Transactional
-    public TransactionResponse createExpense(String username, BigDecimal amount, TransactionCategory category, String description, LocalDateTime timestamp) {
+    public TransactionResponse createExpense(String username, BigDecimal amount, String category, String description, LocalDateTime timestamp) {
         validateAmount(amount, "Expense");
-
-        if (category == null) {
-            throw new IllegalArgumentException("Expense category is required");
-        }
+        String normalizedCategory = TransactionCategory.normalize(category);
 
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
@@ -161,7 +158,10 @@ public class WalletService {
         Wallet wallet = walletRepository.findByUserIdForUpdate(user.getId())
                 .orElseThrow(() -> new RuntimeException("Wallet not found for this user"));
 
-        // Dépenses personnelles : enregistrement possible même si le solde virtuel est insuffisant/nul
+        if (wallet.getBalance().compareTo(amount) < 0) {
+            throw new InsufficientBalanceException("Insufficient balance");
+        }
+
         wallet.setBalance(wallet.getBalance().subtract(amount));
         walletRepository.save(wallet);
 
@@ -169,7 +169,7 @@ public class WalletService {
                 .amount(amount)
                 .timestamp(timestamp != null ? timestamp : LocalDateTime.now())
                 .type(Transaction.TransactionType.DEBIT)
-                .category(category)
+                .category(normalizedCategory)
                 .description(description)
                 .senderWallet(wallet)
                 .receiverWallet(null)
@@ -210,7 +210,7 @@ public class WalletService {
                 .amount(amount)
                 .timestamp(timestamp != null ? timestamp : LocalDateTime.now())
                 .type(Transaction.TransactionType.CREDIT)
-                .category(TransactionCategory.REVENUS)
+                .category(TransactionCategory.REVENUS.name())
                 .description(description == null || description.isBlank() ? DEFAULT_DEPOSIT_DESCRIPTION : description)
                 .senderWallet(wallet) // Auto-référence pour éviter NULL
                 .receiverWallet(wallet)

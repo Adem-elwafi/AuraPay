@@ -49,7 +49,7 @@ const THEME_VARS: Record<string, string> = {
   '--accent-light': '#6EE7B7',
   '--accent-ink': '#022C22',
   '--accent-soft': '#ECFDF5',
-  '--accent-text': '#0F8A5F',
+  '--accent-text': '#047857',
   '--accent-15': 'rgba(16,185,129,0.15)',
   '--accent-20': 'rgba(16,185,129,0.20)',
   '--accent-25': 'rgba(16,185,129,0.25)',
@@ -374,7 +374,7 @@ function PhoneScreen() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="grid h-9 w-9 place-items-center rounded-full bg-[#0f8a5f] text-[11px] font-bold text-white ring-1 ring-white/10">
+            <div className="grid h-9 w-9 place-items-center rounded-full bg-[#047857] text-[11px] font-bold text-white ring-1 ring-white/10">
               AE
             </div>
             <div className="leading-tight">
@@ -453,7 +453,7 @@ function PhoneScreen() {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[12px] font-medium text-white">{item.name}</p>
-                <p className="text-[10px] text-zinc-500">{item.meta}</p>
+                <p className="text-[10px] text-zinc-400">{item.meta}</p>
               </div>
               <p dir="ltr" className={`text-[12px] font-semibold tabular-nums ${item.in ? 'text-emerald-400' : 'text-zinc-200'}`}>
                 {item.amount}
@@ -559,7 +559,7 @@ function FloatingCards() {
             <p className="flex items-center gap-1 text-[12px] font-semibold text-slate-900">
               {tr('home_card_offline_title', { fr: "Données sur votre appareil", ar: "بياناتك على جهازك", en: "Data on your device" })}
             </p>
-            <p className="text-[11px] text-zinc-500" dir="ltr">Offline-First · 0s Cold Start</p>
+            <p className="text-[11px] text-zinc-600" dir="ltr">Offline-First · 0s Cold Start</p>
           </div>
         </div>
       </div>
@@ -677,7 +677,7 @@ function TransferMockup({ hasToken }: { hasToken: boolean }) {
 
           <div className="mt-4 flex items-center gap-2">
             {[
-              ['YB', '#0F8A5F'],
+              ['YB', '#047857'],
               ['MT', '#0F172A'],
               ['SL', '#64748B'],
             ].map(([initials, color], i) => (
@@ -691,14 +691,14 @@ function TransferMockup({ hasToken }: { hasToken: boolean }) {
                 {initials}
               </span>
             ))}
-            <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-zinc-300 text-zinc-400 hover:border-zinc-400 transition-colors cursor-pointer">
+            <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-zinc-300 text-zinc-500 hover:border-zinc-400 transition-colors cursor-pointer">
               <Plus className="h-4 w-4" />
             </span>
           </div>
 
           <div className="mt-4 flex flex-wrap items-end justify-between gap-2 rounded-xl border border-[#e4e7e4] bg-[#f6f7f5] px-4 py-3">
             <div>
-              <p className="text-[11px] text-zinc-500">{tr('home_mockup_to', { fr: "Vers", ar: "إلى", en: "To" })} Yasmine Ben Ali</p>
+              <p className="text-[11px] text-zinc-600">{tr('home_mockup_to', { fr: "Vers", ar: "إلى", en: "To" })} Yasmine Ben Ali</p>
               <p className="text-2xl font-semibold tabular-nums tracking-tight text-slate-900" dir="ltr">{showcaseAmount(language, '250', '000')}</p>
             </div>
             <p className="flex items-center gap-1 text-[11px] font-medium text-[var(--accent-text)]">
@@ -709,7 +709,7 @@ function TransferMockup({ hasToken }: { hasToken: boolean }) {
           <button
             type="button"
             onClick={() => navigate(hasToken ? '/dashboard' : '/login')}
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#0f8a5f] py-3 text-sm font-semibold text-white transition hover:brightness-110 cursor-pointer"
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#047857] py-3 text-sm font-semibold text-white transition hover:brightness-110 cursor-pointer"
           >
             <Send className="h-4 w-4 rtl:-scale-x-100" /> {t('confirm_transfer')}
           </button>
@@ -744,7 +744,7 @@ function DistributionSection({ hasToken }: { hasToken: boolean }) {
         >
           {t('home_features_title')}
         </h2>
-        <p className="mx-auto mt-4 max-w-lg text-base text-zinc-500 sm:mt-5 sm:text-lg">
+        <p className="mx-auto mt-4 max-w-lg text-base text-zinc-600 sm:mt-5 sm:text-lg">
           {tr('home_features_subtitle', { fr: "Dépenses, dépôts et virements réunis au même endroit.", ar: "المصاريف والإيداعات والتحويلات في مكان واحد.", en: "Expenses, deposits and transfers in one place." })}
         </p>
       </div>
@@ -763,7 +763,7 @@ function DistributionSection({ hasToken }: { hasToken: boolean }) {
                 </span>
                 <div className="min-w-0">
                   <h3 className="text-[17px] font-semibold text-slate-900">{title}</h3>
-                  <p className="mt-1 text-[15px] leading-relaxed text-zinc-500">{body}</p>
+                  <p className="mt-1 text-[15px] leading-relaxed text-zinc-600">{body}</p>
                 </div>
               </li>
             ))}
@@ -773,7 +773,7 @@ function DistributionSection({ hasToken }: { hasToken: boolean }) {
             <button
               type="button"
               onClick={() => navigate(hasToken ? '/dashboard' : '/register')}
-              className="inline-flex items-center gap-2 rounded-full bg-[#0f8a5f] px-6 py-3 text-sm font-semibold text-white transition hover:brightness-110 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-full bg-[#047857] px-6 py-3 text-sm font-semibold text-white transition hover:brightness-110 cursor-pointer"
             >
               {hasToken ? t('nav_dashboard') : t('home_cta_start')} <ArrowRight className="h-4 w-4 rtl:rotate-180" />
             </button>
@@ -829,7 +829,7 @@ function SecuritySection() {
                 <Icon className="h-6 w-6" />
               </div>
               <h3 className="font-display mt-5 text-2xl text-slate-900 sm:mt-6">{title}</h3>
-              <p className="mt-3 text-sm leading-relaxed text-zinc-500">{body}</p>
+              <p className="mt-3 text-sm leading-relaxed text-zinc-600">{body}</p>
             </div>
           ))}
         </div>
@@ -852,7 +852,7 @@ function Footer({ hasToken }: { hasToken: boolean }) {
         <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
           <div>
             <Logo theme="light" />
-            <p className="mt-3 max-w-md text-sm text-zinc-500">
+            <p className="mt-3 max-w-md text-sm text-zinc-600">
               {tr('home_footer_tagline', { fr: "Le portefeuille intelligent pensé pour le dinar tunisien, en ligne comme hors-ligne.", ar: "المحفظة الذكية المصممة للدينار التونسي، متصلاً أو دون اتصال.", en: "The smart wallet built around the Tunisian dinar, online and offline." })}
             </p>
           </div>
@@ -901,7 +901,7 @@ function Footer({ hasToken }: { hasToken: boolean }) {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-[#e4e7e4] pt-6 text-xs text-zinc-500 sm:mt-12 sm:flex-row sm:pt-8">
+        <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-[#e4e7e4] pt-6 text-xs text-zinc-600 sm:mt-12 sm:flex-row sm:pt-8">
           <p>© {new Date().getFullYear()} Vaultis SmartWallet</p>
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
@@ -921,6 +921,7 @@ export default function HomePage() {
   // A real session must not be replaced by the demo, so the demo CTA is for signed-out visitors
   const hasToken = Boolean(localStorage.getItem('token')) || isAuthenticated
   const demo = useDemoEntry()
+  const tr = useTr()
   const containerRef = useRef<HTMLDivElement | null>(null)
 
   useGSAP(
@@ -1040,8 +1041,14 @@ export default function HomePage() {
       className="font-ui min-h-screen overflow-x-clip bg-[#f6f7f5] antialiased selection:bg-[var(--accent)] selection:text-[var(--accent-ink)]"
       style={THEME_VARS as CSSProperties}
     >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-slate-900 focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+      >
+        {tr('skip_to_content', { fr: "Aller au contenu", ar: "تخطَّ إلى المحتوى", en: "Skip to content" })}
+      </a>
       <Navbar hasToken={hasToken} demo={demo} />
-      <main>
+      <main id="main-content" tabIndex={-1} className="focus:outline-none">
         <Hero hasToken={hasToken} demo={demo} />
         <DistributionSection hasToken={hasToken} />
         <SecuritySection />
