@@ -1,5 +1,7 @@
-import { useState, type FormEvent, type ChangeEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, type FormEvent } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Link, useNavigate } from "react-router-dom";
 import { CheckCircle2, Eye, EyeOff, Lock, Mail, User, UserCheck, AlertCircle } from "lucide-react";
 import api, { getApiErrorMessage } from "../api/axiosConfig";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
@@ -7,11 +9,9 @@ import { LOCAL_MODE_MESSAGE, isBackendUnavailable, registerLocalAccount } from "
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useTr } from "./useTr";
+import { registerFormSchema, translateValidation, type RegisterFormValues } from "../core/validation";
 import Button from "./ui/Button";
 import TextField from "./ui/TextField";
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const USERNAME_RE = /^[a-zA-Z0-9_.-]{3,30}$/;
 
 // Autofocus only from md up: on phones it opens the keyboard over the screen on load
 function isDesktopViewport(): boolean {
@@ -24,110 +24,35 @@ export default function Register() {
   const { t } = useLanguage();
   const tr = useTr();
 
-  const [form, setForm] = useState({
-    username: "",
-    fullName: "",
-    email: "",
-    password: "",
-    acceptTerms: true,
+  const {
+    register,
+    handleSubmit,
+    clearErrors,
+    formState: { errors },
+  } = useForm<RegisterFormValues>({
+    resolver: zodResolver(registerFormSchema),
+    defaultValues: { username: "", fullName: "", email: "", password: "", acceptTerms: true },
+    // Errors appear on submit and disappear as soon as the field is edited
+    reValidateMode: "onSubmit",
+    shouldFocusError: false,
   });
-
-  const [errors, setErrors] = useState<{
-    username?: string;
-    fullName?: string;
-    email?: string;
-    password?: string;
-    acceptTerms?: string;
-  }>({});
 
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const update = (key: keyof typeof form) => (e: ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-    setForm((f) => ({ ...f, [key]: value }));
-    if (errors[key]) {
-      setErrors((er) => ({ ...er, [key]: undefined }));
-    }
-    if (serverError) setServerError(null);
-  };
+  const field = (name: keyof RegisterFormValues) =>
+    register(name, {
+      onChange: () => {
+        clearErrors(name);
+        setServerError(null);
+      },
+    });
 
-  const validate = () => {
-    const next: typeof errors = {};
+  const errorFor = (name: keyof RegisterFormValues) => translateValidation(tr, errors[name]?.message);
 
-    const u = form.username.trim();
-    if (!u) {
-      next.username = tr("auth_username_required", {
-        fr: "Nom d'utilisateur requis.",
-        en: "Username is required.",
-        ar: "اسم المستخدم مطلوب.",
-      });
-    } else if (!USERNAME_RE.test(u)) {
-      next.username = tr("auth_username_invalid", {
-        fr: "3 à 30 caractères (lettres, chiffres, tirets ou underscores).",
-        en: "3 to 30 characters (letters, numbers, hyphens, or underscores).",
-        ar: "3 إلى 30 حرفًا (أحرف أو أرقام أو شرطات).",
-      });
-    }
-
-    const em = form.email.trim();
-    if (!em) {
-      next.email = tr("auth_email_required", {
-        fr: "Adresse e-mail requise.",
-        en: "Email address is required.",
-        ar: "البريد الإلكتروني مطلوب.",
-      });
-    } else if (!EMAIL_RE.test(em)) {
-      next.email = tr("auth_email_invalid", {
-        fr: "Format d’e-mail invalide (ex. contact@exemple.com).",
-        en: "Invalid email format (e.g. contact@example.com).",
-        ar: "صيغة البريد الإلكتروني غير صالحة.",
-      });
-    }
-
-    if (form.fullName && form.fullName.trim().length < 2) {
-      next.fullName = tr("auth_fullname_min2", {
-        fr: "Le nom complet doit comporter au moins 2 caractères.",
-        en: "Full name must be at least 2 characters.",
-        ar: "يجب أن يحتوي الاسم الكامل على حرفين على الأقل.",
-      });
-    }
-
-    if (!form.password) {
-      next.password = tr("auth_password_required", {
-        fr: "Mot de passe requis.",
-        en: "Password is required.",
-        ar: "كلمة المرور مطلوبة.",
-      });
-    } else if (form.password.length < 8) {
-      next.password = tr("auth_password_min8", {
-        fr: "8 caractères minimum.",
-        en: "At least 8 characters.",
-        ar: "8 أحرف على الأقل.",
-      });
-    }
-
-    if (!form.acceptTerms) {
-      next.acceptTerms = tr("auth_terms_required", {
-        fr: "Veuillez accepter les conditions générales.",
-        en: "Please accept the terms and conditions.",
-        ar: "يرجى قبول الشروط والأحكام.",
-      });
-    }
-
-    setErrors(next);
-    return Object.keys(next).length === 0;
-  };
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setServerError(null);
-    setSuccessMessage(null);
-
-    if (!validate()) return;
-
+  const onValid = async (form: RegisterFormValues) => {
     setLoading(true);
 
     try {
@@ -215,6 +140,12 @@ export default function Register() {
     }
   };
 
+  const submit = (e: FormEvent) => {
+    setServerError(null);
+    setSuccessMessage(null);
+    void handleSubmit(onValid)(e);
+  };
+
   return (
     <div className="w-full">
       {serverError && (
@@ -237,7 +168,7 @@ export default function Register() {
         </div>
       )}
 
-      <form noValidate onSubmit={handleSubmit} className="space-y-2.5">
+      <form noValidate onSubmit={submit} className="space-y-2.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <TextField
             label={t("username")}
@@ -249,9 +180,8 @@ export default function Register() {
             spellCheck={false}
             enterKeyHint="next"
             placeholder="adem_dev"
-            value={form.username}
-            onChange={update("username")}
-            error={errors.username}
+            {...field("username")}
+            error={errorFor("username")}
             inputClassName="text-base sm:text-sm"
             autoFocus={isDesktopViewport()}
           />
@@ -264,9 +194,8 @@ export default function Register() {
             autoCapitalize="words"
             enterKeyHint="next"
             placeholder="Adem Larbi"
-            value={form.fullName}
-            onChange={update("fullName")}
-            error={errors.fullName}
+            {...field("fullName")}
+            error={errorFor("fullName")}
             inputClassName="text-base sm:text-sm"
           />
         </div>
@@ -282,9 +211,8 @@ export default function Register() {
           spellCheck={false}
           enterKeyHint="next"
           placeholder="adem@exemple.com"
-          value={form.email}
-          onChange={update("email")}
-          error={errors.email}
+          {...field("email")}
+          error={errorFor("email")}
           inputClassName="text-base sm:text-sm"
         />
 
@@ -295,9 +223,8 @@ export default function Register() {
           autoComplete="new-password"
           enterKeyHint="go"
           placeholder="••••••••"
-          value={form.password}
-          onChange={update("password")}
-          error={errors.password}
+          {...field("password")}
+          error={errorFor("password")}
           hint={tr("auth_password_min8", {
             fr: "8 caractères minimum.",
             en: "At least 8 characters.",
@@ -332,8 +259,8 @@ export default function Register() {
           <label className="flex cursor-pointer select-none items-start gap-2 max-md:py-1.5 max-md:text-xs text-[11px] text-[var(--muted)]">
             <input
               type="checkbox"
-              checked={form.acceptTerms}
-              onChange={update("acceptTerms")}
+              {...field("acceptTerms")}
+              aria-invalid={Boolean(errors.acceptTerms)}
               className="mt-0.5 h-3.5 w-3.5 rounded border-[var(--line-strong)] accent-[var(--accent)] cursor-pointer"
             />
             <span>
@@ -342,25 +269,33 @@ export default function Register() {
                 en: "I accept the ",
                 ar: "أوافق على ",
               })}
-              <span className="text-[var(--accent-text)] font-medium">
+              <Link
+                to="/terms"
+                onClick={(e) => e.stopPropagation()}
+                className="text-[var(--accent-text)] font-medium underline underline-offset-2 hover:opacity-80"
+              >
                 {tr("auth_terms_link", {
                   fr: "conditions générales",
                   en: "terms of service",
                   ar: "الشروط والأحكام",
                 })}
-              </span>
+              </Link>
               {tr("auth_terms_and", { fr: " et la ", en: " and ", ar: " و" })}
-              <span className="text-[var(--accent-text)] font-medium">
+              <Link
+                to="/privacy"
+                onClick={(e) => e.stopPropagation()}
+                className="text-[var(--accent-text)] font-medium underline underline-offset-2 hover:opacity-80"
+              >
                 {tr("auth_privacy_link", {
                   fr: "politique de confidentialité",
                   en: "privacy policy",
                   ar: "سياسة الخصوصية",
                 })}
-              </span>
+              </Link>
               .
             </span>
           </label>
-          {errors.acceptTerms && <p className="mt-1 text-[11px] text-[var(--negative)]">{errors.acceptTerms}</p>}
+          {errors.acceptTerms && <p className="mt-1 text-[11px] text-[var(--negative)]">{errorFor("acceptTerms")}</p>}
         </div>
 
         <div className="flex justify-center pt-2">

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ComponentType, type MouseEvent, type TouchEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { liveQuery } from "dexie";
 import {
   LayoutDashboard,
   CreditCard,
   History,
   BarChart3,
   ArrowLeftRight,
+  PiggyBank,
   Target,
   ChevronRight,
   Settings,
@@ -27,13 +27,13 @@ import { formatMoney } from "../../lib/format";
 import type { Language } from "../../lib/i18n";
 import { cn } from "../../lib/cn";
 import SyncStatusBadge from "../SyncStatusBadge";
-import { openQuickAction, openSyncCenter } from "../appEvents";
+import { useDashboardAnalyticsQuery } from "../../core/query";
+import { useUiStore } from "../../core/store";
 import { useTr } from "../useTr";
 
 const getScrollBehavior = (): ScrollBehavior =>
   typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 import { usePreferences } from "../../context/PreferencesContext";
-import { db, getCurrentOwnerId } from "../../lib/db";
 
 export interface SidebarProps {
   /** Icon-only rail on md+; when false the sidebar expands as an overlay above the content. */
@@ -80,44 +80,10 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
   const swipeRef = useRef<{ x: number; y: number; sign: number; axis: "x" | "y" | null; distance: number } | null>(null);
   const [dragX, setDragX] = useState(0);
 
-  // Current month's debits: read from Dexie, overridden by the dashboard's figure when it publishes one
-  const [monthlySpent, setMonthlySpent] = useState(0);
-
-  useEffect(() => {
-    let hadRows = false;
-    const subscription = liveQuery(async () => {
-      const now = new Date();
-      let rows = 0;
-      let spent = 0;
-      await db.transactions.where("ownerId").equals(getCurrentOwnerId()).each((tx) => {
-        rows += 1;
-        const date = new Date(tx.timestamp);
-        if (tx.type === "DEBIT" && date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()) {
-          spent += Number(tx.amount) || 0;
-        }
-      });
-      return { rows, spent };
-    }).subscribe({
-      next: ({ rows, spent }) => {
-        // An always-empty table (cloud / API sessions) must not overwrite the dashboard's figure
-        if (rows === 0 && !hadRows) return;
-        hadRows = true;
-        setMonthlySpent(spent);
-      },
-      error: (err) => console.warn("[Sidebar] monthly spending unavailable:", err),
-    });
-
-    const onStats = (e: Event) => {
-      const value = (e as CustomEvent<{ monthlySpent?: number }>).detail?.monthlySpent;
-      if (typeof value === "number" && Number.isFinite(value)) setMonthlySpent(value);
-    };
-    window.addEventListener("vaultis-stats-updated", onStats);
-
-    return () => {
-      subscription.unsubscribe();
-      window.removeEventListener("vaultis-stats-updated", onStats);
-    };
-  }, [user?.username]);
+  const openQuickAction = useUiStore((s) => s.openQuickAction);
+  const openSyncDrawer = useUiStore((s) => s.openSyncDrawer);
+  const analyticsQuery = useDashboardAnalyticsQuery({ enabled: Boolean(user) });
+  const monthlySpent = analyticsQuery.data?.stats.totalExpenses ?? 0;
 
   // Mobile drawer: close on Escape and lock background scroll (same behaviour as BottomSheet)
   useEffect(() => {
@@ -199,13 +165,16 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
   const handleQuickAddExpense = () => {
     onCloseMobile();
     onCollapse();
-    openQuickAction("expense", location.pathname, navigate);
+    openQuickAction("expense");
+    if (location.pathname !== "/dashboard") {
+      navigate("/dashboard", { state: { quickAction: "expense" } });
+    }
   };
 
   const handleOpenSyncCenter = () => {
     onCloseMobile();
     onCollapse();
-    openSyncCenter();
+    openSyncDrawer();
   };
 
   const cycleLanguage = () => {
@@ -219,6 +188,7 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
     { to: "/transfers", label: t("mode_p2p"), icon: ArrowLeftRight },
     { to: "/cards", label: t("nav_cards"), icon: CreditCard },
     { to: "/budgets", label: tr("nav_budgets", { fr: "Budgets", en: "Budgets", ar: "الميزانيات" }), icon: Target },
+    { to: "/goals", label: tr("nav_goals", { fr: "Objectifs & Factures", en: "Goals & Bills", ar: "الأهداف والفواتير" }), icon: PiggyBank },
     { to: "/analytics", label: t("nav_analytics"), icon: BarChart3 },
   ];
 

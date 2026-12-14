@@ -1,6 +1,7 @@
 import { Component, type ContextType, type ErrorInfo, type ReactNode } from "react";
 import LanguageContext from "../../context/LanguageContext";
 import type { Language } from "../../lib/i18n";
+import { captureException } from "../../lib/telemetry";
 import { ErrorState } from "./StateViews";
 
 export interface ErrorBoundaryProps {
@@ -36,6 +37,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[ErrorBoundary]", error, info.componentStack);
+    captureException(error, { componentStack: info.componentStack });
   }
 
   private reset = () => {

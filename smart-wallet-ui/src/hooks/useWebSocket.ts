@@ -3,6 +3,7 @@ import type { IFrame } from '@stomp/stompjs';
 import { useEffect, useRef } from 'react';
 import type SockJS from 'sockjs-client';
 import type { Wallet } from '../api/types';
+import { invalidateLedgerQueries } from '../core/query';
 import { isLocalToken } from '../lib/localAuth';
 
 interface UseWebSocketOptions {
@@ -73,6 +74,7 @@ export const useWebSocket = ({ enabled, username, token, onWalletUpdate }: UseWe
             if (stringifiedData !== lastWalletData.current) {
               lastWalletData.current = stringifiedData;
               onWalletUpdateRef.current(newWallet);
+              void invalidateLedgerQueries();
               console.log('Real-time wallet update received:', newWallet);
             }
           } catch (error) {

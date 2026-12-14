@@ -11,14 +11,20 @@ import { useLanguage } from "../context/LanguageContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { useToast } from "../context/ToastContext";
 import { useTr } from "../components/useTr";
-import { isDemoSession, type QuickActionMode } from "../components/appEvents";
-import { getTransactionHistory, undoTransaction } from "../services/transaction.service";
-import { getDashboardChart, getDashboardStats, isTransactionInflow } from "../services/analytics.service";
-import type { ChartDataPoint, DashboardStatsResponse, DisplayTransaction, TransactionResponse } from "../api/types";
+import { isDemoSession } from "../components/appEvents";
+import { isTransactionInflow } from "../core/repository";
+import {
+  useDashboardAnalyticsQuery,
+  useTransactionHistoryQuery,
+  useUndoTransactionMutation,
+} from "../core/query";
+import { useUiStore, type QuickActionMode } from "../core/store";
+import type { DisplayTransaction, TransactionResponse } from "../api/types";
 import { db, getCurrentOwnerId, type LocalTransaction } from "../lib/db";
 import { addMoney, getCurrencyDecimals, subMoney } from "../lib/money";
 import { extractQuickContacts, resolveCategoryLabel } from "../core/categories";
 import { BalancePanel, BudgetHealthCard, FlowAnalytics, QuickTransfer, RecentActivity, StatCards } from "../features/dashboard";
+import OnboardingWizard from "../features/onboarding/OnboardingWizard";
 
 /** A local entry is considered already applied server-side if a matching server transaction exists close in time. */
 const DEDUPE_WINDOW_MS = 10 * 60 * 1000;
@@ -56,17 +62,65 @@ export default function DashboardPage() {
   const { showToast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
-  const [transactions, setTransactions] = useState<TransactionResponse[]>([]);
-  const [txLoading, setTxLoading] = useState(true);
-  const [analyticsLoading, setAnalyticsLoading] = useState(true);
-  const [dashboardStats, setDashboardStats] = useState<DashboardStatsResponse | null>(null);
-  const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
-  const [analyticsFailed, setAnalyticsFailed] = useState(false);
+  const [analyticsDismissed, setAnalyticsDismissed] = useState(false);
   const [pendingUndoTx, setPendingUndoTx] = useState<TransactionResponse | null>(null);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const [actionModal, setActionModal] = useState<{ open: boolean; mode: QuickActionMode }>({ open: false, mode: "deposit" });
-  const openAction = (mode: QuickActionMode) => setActionModal({ open: true, mode });
-  const closeAction = () => setActionModal({ open: false, mode: "deposit" });
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  const hasOnboardingParam = useMemo(
+    () => new URLSearchParams(location.search).get("onboarding") === "1",
+    [location.search]
+  );
+  const [prevOnboardingParam, setPrevOnboardingParam] = useState(hasOnboardingParam);
+  if (hasOnboardingParam !== prevOnboardingParam) {
+    setPrevOnboardingParam(hasOnboardingParam);
+    if (hasOnboardingParam) {
+      setOnboardingDismissed(false);
+    }
+  }
+  const quickActionOpen = useUiStore((s) => s.quickActionOpen);
+  const quickActionMode = useUiStore((s) => s.quickActionMode);
+  const openQuickAction = useUiStore((s) => s.openQuickAction);
+  const closeQuickAction = useUiStore((s) => s.closeQuickAction);
+  const setQuickActionMode = useUiStore((s) => s.setQuickActionMode);
+
+  const historyQuery = useTransactionHistoryQuery();
+  const analyticsQuery = useDashboardAnalyticsQuery();
+  const undoMutation = useUndoTransactionMutation();
+
+  const transactions = useMemo(
+    () => (Array.isArray(historyQuery.data) ? historyQuery.data : []),
+    [historyQuery.data]
+  );
+  const dashboardStats = analyticsQuery.data?.stats ?? null;
+  const rawChart = analyticsQuery.data?.chart;
+  const chartData = useMemo(
+    () => (Array.isArray(rawChart) ? rawChart : []),
+    [rawChart]
+  );
+  const txLoading = historyQuery.isPending;
+  const analyticsLoading = analyticsQuery.isPending;
+  const analyticsFailed = analyticsQuery.isError && !isDemoToken() && !analyticsDismissed;
+  const onboardingOpen =
+    !onboardingDismissed &&
+    (hasOnboardingParam ||
+      (!isDemoSession() &&
+        localStorage.getItem("sw_onboarding_done") !== "true" &&
+        !txLoading &&
+        transactions.length === 0));
+
+  const handleCloseOnboarding = useCallback(() => {
+    setOnboardingDismissed(true);
+    const params = new URLSearchParams(location.search);
+    if (params.has("onboarding")) {
+      params.delete("onboarding");
+      const nextSearch = params.toString();
+      navigate(
+        { pathname: location.pathname, search: nextSearch ? `?${nextSearch}` : "" },
+        { replace: true }
+      );
+    }
+  }, [location.pathname, location.search, navigate]);
+
   // Offline entries stored in IndexedDB and not yet synchronised (reactive)
   const ownerId = getCurrentOwnerId();
   const pendingRows = useLiveQuery(
@@ -79,30 +133,23 @@ export default function DashboardPage() {
     const own = pendingRows.filter((tx) => tx.ownerId === ownerId);
     return mergeWithPending(transactions, own, wallet?.accountNumber);
   }, [transactions, pendingRows, ownerId, wallet?.accountNumber]);
-  // Global quick-action event (e.g. from the BottomNav center button)
-  useEffect(() => {
-    const handleQuickAction = (e: Event) => {
-      const { detail } = e as CustomEvent<{ mode?: QuickActionMode }>;
-      setActionModal({ open: true, mode: detail?.mode || "expense" });
-    };
-    window.addEventListener("open-quick-action", handleQuickAction);
-    return () => window.removeEventListener("open-quick-action", handleQuickAction);
-  }, []);
+
   // Quick action requested from another page through router state: open it once, then clear it
   useEffect(() => {
-    const quickAction = (location.state as { quickAction?: QuickActionMode } | null)?.quickAction;
-    if (!quickAction) return;
-    queueMicrotask(() => {
-      setActionModal({ open: true, mode: quickAction });
-      const { pathname, search, hash } = location;
-      navigate({ pathname, search, hash }, { replace: true, state: null });
-    });
-  }, [location, navigate]);
-  // Publish this month's spending for the Sidebar progress bar
+    const stateMode = (location.state as { quickAction?: QuickActionMode } | null)?.quickAction;
+    if (!stateMode) return;
+    openQuickAction(stateMode);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.state, location.pathname, location.search, openQuickAction, navigate]);
+
+  // Redirect to login if any query rejects with 401 outside demo mode
   useEffect(() => {
-    if (!dashboardStats) return;
-    window.dispatchEvent(new CustomEvent("vaultis-stats-updated", { detail: { monthlySpent: dashboardStats.totalExpenses ?? 0 } }));
-  }, [dashboardStats]);
+    if (isDemoToken()) return;
+    const is401 = (err: unknown) => axios.isAxiosError(err) && err.response?.status === 401;
+    if (is401(historyQuery.error) || is401(analyticsQuery.error)) {
+      logout();
+    }
+  }, [historyQuery.error, analyticsQuery.error, logout]);
 
   const firstName = user?.fullName?.trim().split(" ")[0] || user?.username || "";
   const periodLabel = useMemo(() => {
@@ -116,58 +163,23 @@ export default function DashboardPage() {
       : `${new Intl.DateTimeFormat(locale, { day: "numeric" }).format(start)} – ${fmt.format(end)}`;
   }, [language]);
 
-  const loadData = useCallback(async () => {
-    setTxLoading(true);
-    try {
-      const txData = await getTransactionHistory();
-      setTransactions(Array.isArray(txData) ? txData : []);
-    } catch (err: unknown) {
-      // Keep the last known history on network failure (offline); local pending entries are merged on top
-      if (axios.isAxiosError(err) && !err.response) return;
-      setTransactions([]);
-      if (axios.isAxiosError(err) && err.response?.status === 401 && !isDemoToken()) logout();
-    } finally {
-      setTxLoading(false);
-    }
-  }, [logout]);
-  const loadAnalytics = useCallback(async () => {
-    setAnalyticsLoading(true);
-    setAnalyticsFailed(false);
-    try {
-      const [statsData, chartSeries] = await Promise.all([getDashboardStats(), getDashboardChart()]);
-      setDashboardStats(statsData);
-      setChartData(Array.isArray(chartSeries) ? chartSeries : []);
-    } catch (err: unknown) {
-      if (isDemoToken()) return;
-      if (axios.isAxiosError(err) && err.response?.status === 401) logout();
-      else setAnalyticsFailed(true);
-    } finally {
-      setAnalyticsLoading(false);
-    }
-  }, [logout]);
-  const reloadAll = useCallback(() => {
-    void loadData();
-    void loadAnalytics();
+  const refreshAll = useCallback(() => {
+    setAnalyticsDismissed(false);
+    void Promise.all([historyQuery.refetch(), analyticsQuery.refetch()]);
     void refreshUserData().catch(() => undefined);
-  }, [loadData, loadAnalytics, refreshUserData]);
-  useEffect(() => queueMicrotask(() => { void loadData(); void loadAnalytics(); }), [loadData, loadAnalytics]);
-  // Real-time updates (Supabase Realtime or a transfer made in another tab)
-  useEffect(() => {
-    window.addEventListener("vaultis-tx-updated", reloadAll);
-    return () => window.removeEventListener("vaultis-tx-updated", reloadAll);
-  }, [reloadAll]);
+  }, [historyQuery, analyticsQuery, refreshUserData]);
+
   const handleTransactionSuccess = useCallback((tx?: TransactionResponse) => {
-    reloadAll();
+    void refreshUserData().catch(() => undefined);
     if (tx?.id) setPendingUndoTx(tx);
-    if (actionModal.open) setTimeout(() => setActionModal({ open: false, mode: "deposit" }), 900);
-  }, [reloadAll, actionModal.open]);
+    if (quickActionOpen) setTimeout(() => closeQuickAction(), 900);
+  }, [refreshUserData, quickActionOpen, closeQuickAction]);
+
   const handleUndo = useCallback(async (tx: TransactionResponse) => {
-    await undoTransaction(tx.id);
-    await loadData();
-    await loadAnalytics();
+    await undoMutation.mutateAsync(tx.id);
     await refreshUserData().catch(() => undefined);
     showToast({ type: "success", message: tr("undo_success", { fr: "Opération annulée.", ar: "تم إلغاء العملية.", en: "Transaction undone." }) });
-  }, [loadData, loadAnalytics, refreshUserData, showToast, tr]);
+  }, [undoMutation, refreshUserData, showToast, tr]);
   // One entry per day. When the backend omits the daily fields, they are derived from the
   // cumulative balance; the first day is rebuilt from that day's transactions.
   const dailySeries = useMemo(() => {
@@ -242,7 +254,7 @@ export default function DashboardPage() {
   }
   const monthlySpent = dashboardStats?.totalExpenses ?? 0;
   const quickTransferProps = { balance: wallet?.balance, contacts: quickContacts, onTransferSuccess: handleTransactionSuccess };
-  const modalTitleKey = actionModal.mode === "deposit" ? "confirm_deposit" : actionModal.mode === "expense" ? "confirm_expense" : "confirm_transfer";
+  const modalTitleKey = quickActionMode === "deposit" ? "confirm_deposit" : quickActionMode === "expense" ? "confirm_expense" : "confirm_transfer";
   const pills = [
     { mode: "expense" as const, Icon: Minus, label: tr("pill_expense", { fr: "Saisir Dépense", ar: "إضافة مصروف", en: "Add Expense" }),
       tone: "border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/15" },
@@ -258,7 +270,12 @@ export default function DashboardPage() {
         </Alert>
       )}
       {analyticsFailed && (
-        <Alert variant="danger" className="mb-5" onDismiss={() => setAnalyticsFailed(false)}>
+        <Alert
+          variant="danger"
+          className="mb-5"
+          onDismiss={() => setAnalyticsDismissed(true)}
+          action={<Button variant="subtle" size="sm" onClick={refreshAll}>{t("retry")}</Button>}
+        >
           {tr("analytics_load_failed", { fr: "Impossible de charger les analyses financières.", ar: "تعذر تحميل التحليلات المالية.", en: "Could not load your financial analytics." })}
         </Alert>
       )}
@@ -269,14 +286,14 @@ export default function DashboardPage() {
           <p className="tabular mt-1 text-xs text-[var(--muted)]">{periodLabel}{firstName ? ` · ${firstName}` : ""}</p>
         </div>
         <div className="hidden sm:flex gap-2.5">
-          <Button variant="outline" onClick={() => openAction("deposit")}><ArrowDownLeft className="h-4 w-4" /> {t("deposit")}</Button>
-          <Button onClick={() => openAction("p2p")}><Send className="h-4 w-4" /> {t("mode_p2p")}</Button>
+          <Button variant="outline" onClick={() => openQuickAction("deposit")}><ArrowDownLeft className="h-4 w-4" /> {t("deposit")}</Button>
+          <Button onClick={() => openQuickAction("p2p")}><Send className="h-4 w-4" /> {t("mode_p2p")}</Button>
         </div>
       </div>
       {/* Mobile action pills */}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:hidden">
         {pills.map(({ mode, Icon, label, tone }) => (
-          <button key={mode} type="button" onClick={() => openAction(mode)} className={`${PILL} ${tone}`}>
+          <button key={mode} type="button" onClick={() => openQuickAction(mode)} className={`${PILL} ${tone}`}>
             <Icon className="h-3.5 w-3.5" aria-hidden />
             <span>{label}</span>
           </button>
@@ -286,14 +303,14 @@ export default function DashboardPage() {
         <div className="min-w-0 space-y-6 lg:col-span-8">
           <section id="cards" className="scroll-mt-28">
             <BalancePanel wallet={wallet} holder={firstName} monthlyLimit={monthlyBudget} monthlySpent={monthlySpent}
-              onDepositClick={() => openAction("deposit")} onWithdrawClick={() => openAction("expense")}
+              onDepositClick={() => openQuickAction("deposit")} onWithdrawClick={() => openQuickAction("expense")}
               onSettingsClick={() => navigate("/cards")} />
           </section>
           <section><StatCards stats={statItems} /></section>
           <section id="analytics" className="scroll-mt-28">
             <ErrorBoundary>
               <FlowAnalytics dailyFlow={dailySeries} breakdown={spendingBreakdown} currency={currency}
-                onRecordTransaction={() => openAction("expense")} onSelectDate={setSelectedDay} onViewReport={() => navigate("/analytics")}
+                onRecordTransaction={() => openQuickAction("expense")} onSelectDate={setSelectedDay} onViewReport={() => navigate("/analytics")}
                 insight={{ title: tr("flow_insight_title", { fr: "Insight Elite", ar: "رؤية مالية", en: "Elite Insight" }), spendingChange: dashboardStats?.expensesTrend ?? 0 }} />
             </ErrorBoundary>
           </section>
@@ -314,8 +331,8 @@ export default function DashboardPage() {
         </aside>
       </div>
       {/* Quick action: bottom sheet on mobile, modal on desktop */}
-      <BottomSheet isOpen={actionModal.open} onClose={closeAction} title={t(modalTitleKey)}>
-        <QuickTransfer {...quickTransferProps} initialMode={actionModal.mode} standalone />
+      <BottomSheet isOpen={quickActionOpen} onClose={closeQuickAction} title={t(modalTitleKey)}>
+        <QuickTransfer {...quickTransferProps} initialMode={quickActionMode} onModeChange={setQuickActionMode} standalone />
       </BottomSheet>
       {/* Day details on chart point click */}
       <DayDetailsModal isOpen={Boolean(selectedDay)} onClose={() => setSelectedDay(null)} dateStr={selectedDay}
@@ -332,6 +349,7 @@ export default function DashboardPage() {
       {pendingUndoTx && (
         <TransactionUndoToast transaction={pendingUndoTx} durationSeconds={7} onUndo={handleUndo} onDismiss={() => setPendingUndoTx(null)} />
       )}
+      <OnboardingWizard isOpen={onboardingOpen} onClose={handleCloseOnboarding} />
     </div>
   );
 }

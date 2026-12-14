@@ -7,6 +7,7 @@ import {
   History,
   LayoutDashboard,
   LayoutGrid,
+  PiggyBank,
   Plus,
   Settings,
   Target,
@@ -14,7 +15,7 @@ import {
 } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { useLanguage } from "../../context/LanguageContext";
-import { openQuickAction } from "../appEvents";
+import { useUiStore } from "../../core/store";
 import BottomSheet from "../ui/BottomSheet";
 import { useTr } from "../useTr";
 
@@ -54,6 +55,7 @@ export default function BottomNav({ onQuickAction }: BottomNavProps) {
   const location = useLocation();
   const { t } = useLanguage();
   const tr = useTr();
+  const openQuickAction = useUiStore((s) => s.openQuickAction);
   const [moreOpen, setMoreOpen] = useState(false);
 
   // Any navigation (including back/forward) closes the sheet. Adjusted during render, not in an effect.
@@ -66,6 +68,7 @@ export default function BottomNav({ onQuickAction }: BottomNavProps) {
   const moreItems: NavEntry[] = [
     { to: "/transfers", label: t("mode_p2p"), icon: ArrowLeftRight },
     { to: "/cards", label: t("nav_cards"), icon: CreditCard },
+    { to: "/goals", label: tr("nav_goals", { fr: "Objectifs & Factures", en: "Goals & Bills", ar: "الأهداف والفواتير" }), icon: PiggyBank },
     { to: "/analytics", label: t("nav_analytics"), icon: BarChart3 },
     { to: "/profile", label: t("nav_profile"), icon: User },
     { to: "/settings", label: t("nav_settings"), icon: Settings },
@@ -114,7 +117,10 @@ export default function BottomNav({ onQuickAction }: BottomNavProps) {
                 if (onQuickAction) {
                   onQuickAction();
                 } else {
-                  openQuickAction("expense", location.pathname, navigate);
+                  openQuickAction("expense");
+                  if (location.pathname !== "/dashboard") {
+                    navigate("/dashboard", { state: { quickAction: "expense" } });
+                  }
                 }
               }}
               aria-label={tr("nav_quick_action", { fr: "Action rapide : dépense ou entrée", en: "Quick action: expense or income", ar: "إجراء سريع: مصروف أو دخل" })}

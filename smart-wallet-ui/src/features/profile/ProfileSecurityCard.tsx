@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
 import { KeyRound, Lock } from "lucide-react";
 import api, { getApiErrorMessage } from "../../api/axiosConfig";
@@ -9,6 +11,7 @@ import { useTr } from "../../components/useTr";
 import { useLanguage } from "../../context/LanguageContext";
 import { useToast } from "../../context/ToastContext";
 import { supabase } from "../../lib/supabase";
+import { createProfilePasswordFormSchema, translateValidation, type ProfilePasswordValues } from "../../core/validation";
 import { ProfileAlert, type SessionMode } from "./ProfileIdentityCard";
 
 const EMPTY_PASSWORDS = { currentPassword: "", newPassword: "", confirmPassword: "" };
@@ -18,55 +21,37 @@ export default function ProfileSecurityCard({ mode, onDemoAttempt }: { mode: Ses
   const tr = useTr();
   const { showToast } = useToast();
 
-  const [passwordState, setPasswordState] = useState(EMPTY_PASSWORDS);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    control,
+    formState: { errors },
+  } = useForm<ProfilePasswordValues>({
+    // Supabase updates the password of the signed-in session: cloud mode has no current password
+    resolver: zodResolver(createProfilePasswordFormSchema({ requireCurrent: mode !== "cloud" })),
+    defaultValues: EMPTY_PASSWORDS,
+    reValidateMode: "onSubmit",
+  });
+  const [currentPassword, newPassword, confirmPassword] = useWatch({
+    control,
+    name: ["currentPassword", "newPassword", "confirmPassword"],
+  });
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
 
-  const setField = (field: keyof typeof EMPTY_PASSWORDS, value: string) =>
-    setPasswordState((prev) => ({ ...prev, [field]: value }));
-
-  const handlePasswordSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (mode === "local") return;
-    if (mode === "demo") {
-      onDemoAttempt();
-      return;
-    }
-    setPasswordError(null);
-    setPasswordSuccess(null);
-
-    if (passwordState.newPassword !== passwordState.confirmPassword) {
-      setPasswordError(
-        tr("profile_password_mismatch", {
-          fr: "Les nouveaux mots de passe ne correspondent pas.",
-          ar: "كلمتا المرور الجديدتان غير متطابقتين.",
-          en: "The new passwords do not match.",
-        })
-      );
-      return;
-    }
-    if (passwordState.newPassword.length < 8) {
-      setPasswordError(
-        tr("profile_password_short", {
-          fr: "Le mot de passe doit contenir au moins 8 caractères.",
-          ar: "يجب أن تحتوي كلمة المرور على 8 أحرف على الأقل.",
-          en: "The password needs at least 8 characters.",
-        })
-      );
-      return;
-    }
-
+  const changePassword = async (values: ProfilePasswordValues) => {
     setPasswordSaving(true);
     try {
       if (mode === "cloud") {
         if (!supabase) throw new Error("Supabase unavailable");
-        const { error: authError } = await supabase.auth.updateUser({ password: passwordState.newPassword });
+        const { error: authError } = await supabase.auth.updateUser({ password: values.newPassword });
         if (authError) throw new Error(authError.message);
       } else {
         await api.put("/v1/profile/password", {
-          currentPassword: passwordState.currentPassword,
-          newPassword: passwordState.newPassword,
+          currentPassword: values.currentPassword,
+          newPassword: values.newPassword,
         });
       }
       const message = tr("profile_password_saved", {
@@ -76,7 +61,7 @@ export default function ProfileSecurityCard({ mode, onDemoAttempt }: { mode: Ses
       });
       setPasswordSuccess(message);
       showToast({ type: "success", message });
-      setPasswordState(EMPTY_PASSWORDS);
+      reset(EMPTY_PASSWORDS);
     } catch (err: unknown) {
       // Never fake a success: the Spring endpoint may not exist
       const fallback = tr("profile_password_failed", {
@@ -100,8 +85,25 @@ export default function ProfileSecurityCard({ mode, onDemoAttempt }: { mode: Ses
     }
   };
 
+  const handlePasswordSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (mode === "local") return;
+    if (mode === "demo") {
+      onDemoAttempt();
+      return;
+    }
+    setPasswordError(null);
+    setPasswordSuccess(null);
+
+    // Validation errors are shown in the card's alert, a mismatch first
+    void handleSubmit(changePassword, (invalid) => {
+      const failed = invalid.confirmPassword ?? invalid.newPassword ?? invalid.currentPassword;
+      setPasswordError(translateValidation(tr, failed?.message) ?? null);
+    })(e);
+  };
+
   return (
-    <form onSubmit={handlePasswordSubmit}>
+    <form noValidate onSubmit={handlePasswordSubmit}>
       <Card>
         <CardHeader title={t("change_password")} eyebrow={t("security")} icon={KeyRound} />
 
@@ -129,8 +131,8 @@ export default function ProfileSecurityCard({ mode, onDemoAttempt }: { mode: Ses
                   autoComplete="current-password"
                   label={t("current_password")}
                   icon={Lock}
-                  value={passwordState.currentPassword}
-                  onChange={(e) => setField("currentPassword", e.target.value)}
+                  {...register("currentPassword")}
+                  aria-invalid={Boolean(errors.currentPassword)}
                   placeholder="••••••••••••"
                   disabled={passwordSaving}
                 />
@@ -143,8 +145,8 @@ export default function ProfileSecurityCard({ mode, onDemoAttempt }: { mode: Ses
                   autoComplete="new-password"
                   label={t("new_password")}
                   icon={Lock}
-                  value={passwordState.newPassword}
-                  onChange={(e) => setField("newPassword", e.target.value)}
+                  {...register("newPassword")}
+                  aria-invalid={Boolean(errors.newPassword)}
                   placeholder="••••••••••••"
                   disabled={passwordSaving}
                 />
@@ -154,8 +156,8 @@ export default function ProfileSecurityCard({ mode, onDemoAttempt }: { mode: Ses
                   autoComplete="new-password"
                   label={t("confirm_password")}
                   icon={Lock}
-                  value={passwordState.confirmPassword}
-                  onChange={(e) => setField("confirmPassword", e.target.value)}
+                  {...register("confirmPassword")}
+                  aria-invalid={Boolean(errors.confirmPassword)}
                   placeholder="••••••••••••"
                   disabled={passwordSaving}
                 />
@@ -169,9 +171,9 @@ export default function ProfileSecurityCard({ mode, onDemoAttempt }: { mode: Ses
                 loading={passwordSaving}
                 disabled={
                   passwordSaving ||
-                  (mode !== "cloud" && !passwordState.currentPassword) ||
-                  !passwordState.newPassword ||
-                  !passwordState.confirmPassword
+                  (mode !== "cloud" && !currentPassword) ||
+                  !newPassword ||
+                  !confirmPassword
                 }
               >
                 {passwordSaving ? t("loading") : t("change_password")}

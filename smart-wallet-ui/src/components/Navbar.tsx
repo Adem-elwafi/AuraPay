@@ -23,7 +23,8 @@ import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useTheme } from "../theme/ThemeProvider";
 import { useSyncEngine } from "../services/syncEngine";
-import { isDemoSession, openCommandPalette, openSyncCenter } from "./appEvents";
+import { isDemoSession } from "./appEvents";
+import { useUiStore } from "../core/store";
 import { useTr } from "./useTr";
 import { cn } from "../lib/cn";
 
@@ -42,6 +43,8 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
   const { t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
   const tr = useTr();
+  const openCommandPalette = useUiStore((s) => s.openCommandPalette);
+  const openSyncDrawer = useUiStore((s) => s.openSyncDrawer);
   const { simulatedOffline } = useSyncEngine();
   const {
     user,
@@ -200,7 +203,7 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
           {simulatedOffline && (
             <button
               type="button"
-              onClick={openSyncCenter}
+              onClick={openSyncDrawer}
               className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-700 hover:bg-amber-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-amber-300"
               aria-label={offlineLabel}
               title={offlineLabel}
@@ -366,7 +369,7 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
                     role="menuitem"
                     onClick={() => {
                       closeAccountMenu();
-                      openSyncCenter();
+                      openSyncDrawer();
                     }}
                     className={menuItem}
                   >

@@ -1,4 +1,12 @@
 import Dexie, { type Table } from 'dexie';
+import type {
+  CardStatus,
+  MoneyRequestDirection,
+  MoneyRequestStatus,
+  RecurringCadence,
+  TransactionSplit,
+  WalletType,
+} from '../api/types';
 
 export type SyncStatus = 'synced' | 'pending' | 'failed';
 export type SyncAction = 'CREATE' | 'UPDATE' | 'DELETE';
@@ -19,6 +27,11 @@ export interface LocalTransaction {
   senderAccountNumber?: string | null;
   recipientAccountNumber?: string | null;
   clientUuid?: string; // Idempotency UUID
+  notes?: string | null;
+  tags?: string[];
+  splits?: TransactionSplit[];
+  receiptUrl?: string | null;
+  walletId?: string | number | null;
 }
 
 export interface LocalWallet {
@@ -26,6 +39,107 @@ export interface LocalWallet {
   ownerId?: string;
   balance: number;
   currency: string;
+  updatedAt: string;
+  label?: string;
+  walletType?: WalletType;
+  isPrimary?: boolean;
+}
+
+export interface LocalBudget {
+  id: string;
+  ownerId: string;
+  category: string;
+  monthlyLimit: number;
+  monthYear: string;
+  rollover: boolean;
+  updatedAt: string;
+}
+
+export interface LocalCard {
+  id: string;
+  ownerId: string;
+  walletId?: string | number | null;
+  label: string;
+  maskedPan: string;
+  last4: string;
+  expiry: string;
+  status: CardStatus;
+  dailyLimit: number;
+  monthlyLimit: number;
+  onlineEnabled: boolean;
+  contactlessEnabled: boolean;
+  updatedAt: string;
+}
+
+export interface LocalBeneficiary {
+  id: string;
+  ownerId: string;
+  name: string;
+  accountNumber: string;
+  handle?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  bankLabel?: string | null;
+  favorite?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LocalMoneyRequest {
+  id: string;
+  ownerId: string;
+  direction: MoneyRequestDirection;
+  counterpartyAccountNumber: string;
+  counterpartyName: string;
+  amount: number;
+  currency: string;
+  note?: string | null;
+  status: MoneyRequestStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LocalSavingsGoal {
+  id: string;
+  ownerId: string;
+  name: string;
+  targetAmount: number;
+  currentAmount: number;
+  currency: string;
+  targetDate?: string | null;
+  icon?: string | null;
+  color?: string | null;
+  walletId?: string | number | null;
+  roundUpEnabled?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LocalRecurringBill {
+  id: string;
+  ownerId: string;
+  title: string;
+  provider?: string | null;
+  amount: number;
+  currency: string;
+  category: string;
+  type: 'DEBIT' | 'CREDIT';
+  cadence: RecurringCadence;
+  nextDueDate: string;
+  autoPay?: boolean;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LocalCategorizationRule {
+  id: string;
+  ownerId: string;
+  pattern: string;
+  category: string;
+  priority: number;
+  enabled: boolean;
+  createdAt: string;
   updatedAt: string;
 }
 
@@ -51,6 +165,13 @@ export class SmartWalletDatabase extends Dexie {
   wallet!: Table<LocalWallet, string>;
   sync_queue!: Table<SyncQueueItem, number>;
   user_settings!: Table<UserSetting, string>;
+  budgets!: Table<LocalBudget, string>;
+  cards!: Table<LocalCard, string>;
+  beneficiaries!: Table<LocalBeneficiary, string>;
+  money_requests!: Table<LocalMoneyRequest, string>;
+  savings_goals!: Table<LocalSavingsGoal, string>;
+  recurring_bills!: Table<LocalRecurringBill, string>;
+  categorization_rules!: Table<LocalCategorizationRule, string>;
 
   constructor() {
     super('SmartWalletDB');
@@ -89,6 +210,29 @@ export class SmartWalletDatabase extends Dexie {
             if (!row.ownerId) row.ownerId = 'legacy';
           });
       });
+
+    this.version(3).stores({
+      transactions: '++id, ownerId, remoteId, timestamp, type, category, syncStatus, clientUuid, localCreatedAt, walletId',
+      wallet: 'id, ownerId, updatedAt, isPrimary',
+      sync_queue: '++id, ownerId, clientUuid, action, entity, createdAt, attempts',
+      user_settings: 'key',
+      budgets: 'id, ownerId, [ownerId+monthYear], category, monthYear',
+      cards: 'id, ownerId, walletId, status',
+    });
+
+    this.version(4).stores({
+      transactions: '++id, ownerId, remoteId, timestamp, type, category, syncStatus, clientUuid, localCreatedAt, walletId',
+      wallet: 'id, ownerId, updatedAt, isPrimary',
+      sync_queue: '++id, ownerId, clientUuid, action, entity, createdAt, attempts',
+      user_settings: 'key',
+      budgets: 'id, ownerId, [ownerId+monthYear], category, monthYear',
+      cards: 'id, ownerId, walletId, status',
+      beneficiaries: 'id, ownerId, accountNumber, handle',
+      money_requests: 'id, ownerId, status, direction, createdAt',
+      savings_goals: 'id, ownerId, targetDate',
+      recurring_bills: 'id, ownerId, nextDueDate, active',
+      categorization_rules: 'id, ownerId, priority',
+    });
   }
 }
 

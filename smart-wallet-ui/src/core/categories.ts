@@ -2,7 +2,7 @@ import type { DisplayTransaction } from "../api/types";
 import type { TunisianCategory } from "../context/PreferencesContext";
 import { DEMO_CONTACTS } from "../lib/demoData";
 import type { Language, Translations } from "../lib/i18n";
-import { isTransactionInflow } from "../services/analytics.service";
+import { isTransactionInflow } from "./repository/analyticsMath";
 
 /** The part of a preference category needed to resolve its display label. */
 export type CategoryConfig = Pick<TunisianCategory, "id" | "nameFr" | "nameEn" | "nameAr">;

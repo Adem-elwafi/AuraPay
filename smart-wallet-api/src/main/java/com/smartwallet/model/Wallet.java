@@ -34,7 +34,19 @@ public class Wallet {
     @Builder.Default
     private String currency = "TND";
 
-    @OneToOne(fetch = FetchType.LAZY)
+    @Column(nullable = false)
+    @Builder.Default
+    private String label = "Compte Principal";
+
+    @Column(name = "wallet_type", nullable = false, length = 20)
+    @Builder.Default
+    private String walletType = "MAIN";
+
+    @Column(name = "is_primary", nullable = false)
+    @Builder.Default
+    private boolean isPrimary = true;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", referencedColumnName = "id", nullable = false)
     private User user;
 

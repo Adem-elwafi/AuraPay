@@ -70,3 +70,32 @@ jobs:
           name: playwright-report
           path: smart-wallet-ui/playwright-report/
           retention-days: 7
+
+  devops-lint:
+    name: DevOps Lint (Compose & OpenAPI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate Docker Compose configuration
+        run: docker compose config -q
+      - name: Validate OpenAPI YAML and Vercel config
+        run: |
+          npm install --no-save --no-package-lock js-yaml
+          node -e "
+            const fs = require('node:fs');
+            const yaml = require('js-yaml');
+            const spec = yaml.load(fs.readFileSync('docs/openapi.yaml', 'utf8'));
+            if (!spec || spec.openapi !== '3.1.0') {
+              throw new Error('Expected OpenAPI 3.1.0 specification');
+            }
+            if (!spec.paths || Object.keys(spec.paths).length === 0) {
+              throw new Error('OpenAPI specification must define paths');
+            }
+            if (!spec.components?.securitySchemes?.bearerAuth || !spec.components?.securitySchemes?.refreshCookie) {
+              throw new Error('Missing bearerAuth or refreshCookie security schemes');
+            }
+            JSON.parse(fs.readFileSync('smart-wallet-ui/vercel.json', 'utf8'));
+          "

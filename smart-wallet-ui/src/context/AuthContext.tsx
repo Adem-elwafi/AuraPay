@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useNavigate } from 'react-router-dom';
 import api, { setUnauthorizedHandler } from '../api/axiosConfig';
 import type { AuthResponse, Profile, Wallet } from '../api/types';
+import { clearLedgerCache, invalidateLedgerQueries } from '../core/query';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { db } from '../lib/db';
 import { DEMO_ACCOUNT_NUMBER, DEMO_INITIAL_BALANCE, seedDemoData } from '../lib/demoData';
@@ -237,6 +238,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       void supabase.auth.signOut().catch(() => undefined);
     }
     clearSession();
+    clearLedgerCache();
     hasInitializedRef.current = true;
     setLoading(false);
     setIsRefreshing(false);
@@ -485,7 +487,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           },
           () => {
             void refreshUserData().catch(() => undefined);
-            window.dispatchEvent(new CustomEvent('vaultis-tx-updated'));
+            void invalidateLedgerQueries();
           }
         )
         .subscribe((status) => {
@@ -507,6 +509,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginSuccess = useCallback(
     async (token: string) => {
+      clearLedgerCache();
       applyToken(token);
       setIsAuthenticated(true);
 
@@ -521,6 +524,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginLocal = useCallback(
     async (account: LocalAccount) => {
+      clearLedgerCache();
       localStorage.setItem('token', toLocalToken(account));
       localStorage.removeItem('sw_supabase_uid');
       localStorage.removeItem('sw_api_user');
@@ -590,6 +594,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const enterDemoMode = useCallback(async () => {
+    clearLedgerCache();
     localStorage.setItem('token', 'sw-demo-session');
     localStorage.removeItem('sw_supabase_uid');
     localStorage.removeItem('sw_api_user');

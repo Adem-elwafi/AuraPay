@@ -108,7 +108,7 @@ const hashPassword = async (password: string): Promise<string> => {
     const derivedHex = await derivePbkdf2Hex(password, salt);
     return `pbkdf2:${toHex(salt)}:${derivedHex}`;
   }
-  return `plain:${password}`;
+  throw new Error('Secure context (HTTPS or localhost) with Web Crypto API is required for local credential storage.');
 };
 
 const verifyPassword = async (password: string, storedHash: string): Promise<boolean> => {
@@ -125,7 +125,7 @@ const verifyPassword = async (password: string, storedHash: string): Promise<boo
   }
 
   if (storedHash.startsWith('plain:')) {
-    return constantTimeEqual(storedHash, `plain:${password}`);
+    return false;
   }
 
   // Backward compatibility with legacy SHA-256 (`vaultis:<password>`) hashes (64-char hex)

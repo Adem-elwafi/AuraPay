@@ -1,9 +1,53 @@
-import { db, type LocalTransaction } from './db';
+import { DEFAULT_TUNISIAN_RULES } from './categorizationRules';
+import {
+  db,
+  type LocalBeneficiary,
+  type LocalBudget,
+  type LocalCard,
+  type LocalCategorizationRule,
+  type LocalMoneyRequest,
+  type LocalRecurringBill,
+  type LocalSavingsGoal,
+  type LocalTransaction,
+  type LocalWallet,
+} from './db';
 import { addMoney, subMoney } from './money';
 
 export const DEMO_OWNER_ID = 'demo';
 export const DEMO_ACCOUNT_NUMBER = 'SW-3 6395 5398 7';
 export const DEMO_INITIAL_BALANCE = 2450.75;
+
+export interface DemoDirectoryEntry {
+  handle: string;
+  displayName: string;
+  accountNumber: string;
+  email: string;
+  phone: string;
+}
+
+export const DEMO_DIRECTORY_HANDLES: DemoDirectoryEntry[] = [
+  {
+    handle: '@yasmine',
+    displayName: 'Yasmine Ben Ali',
+    accountNumber: 'SW-8821904412',
+    email: 'yasmine@vaultis.tn',
+    phone: '+216 22 410 881',
+  },
+  {
+    handle: '@karim',
+    displayName: 'Karim Trabelsi',
+    accountNumber: 'SW-5519032210',
+    email: 'karim@vaultis.tn',
+    phone: '+216 55 903 210',
+  },
+  {
+    handle: '@nour',
+    displayName: 'Nour Bouazizi',
+    accountNumber: 'SW-7740119822',
+    email: 'nour@vaultis.tn',
+    phone: '+216 98 401 822',
+  },
+];
 
 export interface DemoContact {
   name: string;
@@ -352,10 +396,303 @@ function buildDemoRows(): { rows: LocalTransaction[]; computedBalance: number } 
   return { rows, computedBalance: balance };
 }
 
+function formatMonthYear(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+function buildDemoBudgets(now: Date, nowIso: string): LocalBudget[] {
+  const currMonth = formatMonthYear(now);
+  const prevMonth = formatMonthYear(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  const templates: Array<{ category: string; monthlyLimit: number; rollover: boolean }> = [
+    { category: 'ALIMENTATION', monthlyLimit: 550, rollover: true },
+    { category: 'CAFE', monthlyLimit: 120, rollover: false },
+    { category: 'TRANSPORT', monthlyLimit: 200, rollover: true },
+    { category: 'FACTURES', monthlyLimit: 250, rollover: false },
+    { category: 'LOISIRS', monthlyLimit: 180, rollover: false },
+  ];
+
+  const items: LocalBudget[] = [];
+  for (const monthYear of [prevMonth, currMonth]) {
+    for (const tpl of templates) {
+      items.push({
+        id: `demo_budget_${monthYear}_${tpl.category}`,
+        ownerId: DEMO_OWNER_ID,
+        category: tpl.category,
+        monthlyLimit: tpl.monthlyLimit,
+        monthYear,
+        rollover: tpl.rollover,
+        updatedAt: nowIso,
+      });
+    }
+  }
+  return items;
+}
+
+function buildDemoSecondaryWallets(nowIso: string): LocalWallet[] {
+  return [
+    {
+      id: 'SW-SAV-1001',
+      ownerId: DEMO_OWNER_ID,
+      balance: 1250,
+      currency: 'TND',
+      label: 'Épargne TND',
+      walletType: 'SAVINGS',
+      isPrimary: false,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'SW-EUR-2001',
+      ownerId: DEMO_OWNER_ID,
+      balance: 420,
+      currency: 'EUR',
+      label: 'Voyage EUR',
+      walletType: 'FX',
+      isPrimary: false,
+      updatedAt: nowIso,
+    },
+  ];
+}
+
+function buildDemoPrimaryCard(nowIso: string): LocalCard {
+  return {
+    id: 'demo_card_primary',
+    ownerId: DEMO_OWNER_ID,
+    walletId: DEMO_ACCOUNT_NUMBER,
+    label: 'Vaultis Platinum Elite',
+    maskedPan: '4532 •••• •••• 8491',
+    last4: '8491',
+    expiry: '05/28',
+    status: 'ACTIVE',
+    dailyLimit: 500,
+    monthlyLimit: 2000,
+    onlineEnabled: true,
+    contactlessEnabled: true,
+    updatedAt: nowIso,
+  };
+}
+
+function buildDemoBeneficiaries(nowIso: string): LocalBeneficiary[] {
+  return [
+    {
+      id: 'demo_ben_yasmine',
+      ownerId: DEMO_OWNER_ID,
+      name: 'Yasmine Ben Ali',
+      accountNumber: 'SW-8821904412',
+      handle: '@yasmine',
+      email: 'yasmine@vaultis.tn',
+      phone: '+216 22 410 881',
+      bankLabel: 'Vaultis',
+      favorite: true,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'demo_ben_karim',
+      ownerId: DEMO_OWNER_ID,
+      name: 'Karim Trabelsi',
+      accountNumber: 'SW-5519032210',
+      handle: '@karim',
+      email: 'karim@vaultis.tn',
+      phone: '+216 55 903 210',
+      bankLabel: 'Vaultis',
+      favorite: true,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'demo_ben_nour',
+      ownerId: DEMO_OWNER_ID,
+      name: 'Nour Bouazizi',
+      accountNumber: 'SW-7740119822',
+      handle: '@nour',
+      email: 'nour@vaultis.tn',
+      phone: '+216 98 401 822',
+      bankLabel: 'Vaultis',
+      favorite: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+}
+
+function buildDemoMoneyRequests(nowIso: string): LocalMoneyRequest[] {
+  return [
+    {
+      id: 'demo_req_1',
+      ownerId: DEMO_OWNER_ID,
+      direction: 'INCOMING',
+      counterpartyAccountNumber: 'SW-8821904412',
+      counterpartyName: 'Yasmine Ben Ali',
+      amount: 85,
+      currency: 'TND',
+      note: 'Part dîner Berges du Lac',
+      status: 'PENDING',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'demo_req_2',
+      ownerId: DEMO_OWNER_ID,
+      direction: 'OUTGOING',
+      counterpartyAccountNumber: 'SW-5519032210',
+      counterpartyName: 'Karim Trabelsi',
+      amount: 120,
+      currency: 'TND',
+      note: 'Remboursement billets cinéma',
+      status: 'PAID',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+}
+
+function buildDemoSavingsGoals(now: Date, nowIso: string): LocalSavingsGoal[] {
+  const year = now.getFullYear();
+  return [
+    {
+      id: 'demo_goal_emergency',
+      ownerId: DEMO_OWNER_ID,
+      name: "Fonds d'urgence",
+      targetAmount: 5000,
+      currentAmount: 2150,
+      currency: 'TND',
+      targetDate: `${year + 1}-06-30`,
+      icon: 'shield',
+      color: '#10b981',
+      walletId: DEMO_ACCOUNT_NUMBER,
+      roundUpEnabled: true,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'demo_goal_istanbul',
+      ownerId: DEMO_OWNER_ID,
+      name: 'Voyage Istanbul',
+      targetAmount: 3200,
+      currentAmount: 1480,
+      currency: 'TND',
+      targetDate: `${year + 1}-04-15`,
+      icon: 'plane',
+      color: '#0ea5e9',
+      walletId: DEMO_ACCOUNT_NUMBER,
+      roundUpEnabled: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'demo_goal_macbook',
+      ownerId: DEMO_OWNER_ID,
+      name: 'Nouveau MacBook',
+      targetAmount: 6500,
+      currentAmount: 1900,
+      currency: 'TND',
+      targetDate: `${year + 1}-09-01`,
+      icon: 'laptop',
+      color: '#8b5cf6',
+      walletId: DEMO_ACCOUNT_NUMBER,
+      roundUpEnabled: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+}
+
+function formatDueDateInActiveMonth(now: Date, offsetDays: number): string {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const day = Math.min(daysInMonth, Math.max(now.getDate(), now.getDate() + offsetDays));
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function buildDemoRecurringBills(now: Date, nowIso: string): LocalRecurringBill[] {
+  return [
+    {
+      id: 'demo_bill_steg',
+      ownerId: DEMO_OWNER_ID,
+      title: 'STEG Électricité',
+      provider: 'STEG',
+      amount: 145,
+      currency: 'TND',
+      category: 'FACTURES',
+      type: 'DEBIT',
+      cadence: 'MONTHLY',
+      nextDueDate: formatDueDateInActiveMonth(now, 2),
+      autoPay: false,
+      active: true,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'demo_bill_sonede',
+      ownerId: DEMO_OWNER_ID,
+      title: 'SONEDE Eau',
+      provider: 'SONEDE',
+      amount: 42,
+      currency: 'TND',
+      category: 'FACTURES',
+      type: 'DEBIT',
+      cadence: 'MONTHLY',
+      nextDueDate: formatDueDateInActiveMonth(now, 4),
+      autoPay: false,
+      active: true,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'demo_bill_topnet',
+      ownerId: DEMO_OWNER_ID,
+      title: 'Topnet Fibre',
+      provider: 'Topnet',
+      amount: 59.9,
+      currency: 'TND',
+      category: 'FACTURES',
+      type: 'DEBIT',
+      cadence: 'MONTHLY',
+      nextDueDate: formatDueDateInActiveMonth(now, 6),
+      autoPay: true,
+      active: true,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'demo_bill_ooredoo',
+      ownerId: DEMO_OWNER_ID,
+      title: 'Ooredoo Mobile',
+      provider: 'Ooredoo',
+      amount: 35,
+      currency: 'TND',
+      category: 'FACTURES',
+      type: 'DEBIT',
+      cadence: 'MONTHLY',
+      nextDueDate: formatDueDateInActiveMonth(now, 8),
+      autoPay: true,
+      active: true,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+}
+
+function buildDemoRules(nowIso: string): LocalCategorizationRule[] {
+  return DEFAULT_TUNISIAN_RULES.map((rule, index) => ({
+    id: `demo_rule_${index + 1}`,
+    ownerId: DEMO_OWNER_ID,
+    pattern: rule.pattern,
+    category: rule.category,
+    priority: rule.priority,
+    enabled: true,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  }));
+}
+
 let inFlightSeed: Promise<void> | null = null;
 
 /**
- * Seeds realistic Tunisian demo transactions & wallet balance in Dexie (`ownerId: 'demo'`).
+ * Seeds realistic Tunisian demo transactions, wallets, budgets, cards & Stage 3B entities in Dexie (`ownerId: 'demo'`).
  * Never enqueues anything to `db.sync_queue`.
  */
 export async function seedDemoData(force = false): Promise<void> {
@@ -364,29 +701,160 @@ export async function seedDemoData(force = false): Promise<void> {
   }
 
   inFlightSeed = (async () => {
-    const existingCount = await db.transactions.where('ownerId').equals(DEMO_OWNER_ID).count();
-    const existingWallet = await db.wallet.get(DEMO_ACCOUNT_NUMBER);
+    const [
+      existingTxCount,
+      existingWallet,
+      walletCount,
+      budgetCount,
+      cardCount,
+      beneficiaryCount,
+      moneyRequestCount,
+      savingsGoalCount,
+      recurringBillCount,
+      ruleCount,
+    ] = await Promise.all([
+      db.transactions.where('ownerId').equals(DEMO_OWNER_ID).count(),
+      db.wallet.get(DEMO_ACCOUNT_NUMBER),
+      db.wallet.where('ownerId').equals(DEMO_OWNER_ID).count(),
+      db.budgets.where('ownerId').equals(DEMO_OWNER_ID).count(),
+      db.cards.where('ownerId').equals(DEMO_OWNER_ID).count(),
+      db.beneficiaries.where('ownerId').equals(DEMO_OWNER_ID).count(),
+      db.money_requests.where('ownerId').equals(DEMO_OWNER_ID).count(),
+      db.savings_goals.where('ownerId').equals(DEMO_OWNER_ID).count(),
+      db.recurring_bills.where('ownerId').equals(DEMO_OWNER_ID).count(),
+      db.categorization_rules.where('ownerId').equals(DEMO_OWNER_ID).count(),
+    ]);
 
-    if (!force && existingCount > 0 && existingWallet && existingWallet.ownerId === DEMO_OWNER_ID) {
+    const needsLedgerSeed =
+      force || existingTxCount === 0 || !existingWallet || existingWallet.ownerId !== DEMO_OWNER_ID;
+    const needsPrimaryMeta =
+      !needsLedgerSeed &&
+      Boolean(existingWallet) &&
+      (!existingWallet!.label || !existingWallet!.walletType || existingWallet!.isPrimary !== true);
+    const needsSecondaryWallets = force || walletCount <= 1;
+    const needsBudgets = force || budgetCount === 0;
+    const needsCards = force || cardCount === 0;
+    const needsBeneficiaries = force || beneficiaryCount === 0;
+    const needsMoneyRequests = force || moneyRequestCount === 0;
+    const needsSavingsGoals = force || savingsGoalCount === 0;
+    const needsRecurringBills = force || recurringBillCount === 0;
+    const needsRules = force || ruleCount === 0;
+
+    if (
+      !needsLedgerSeed &&
+      !needsPrimaryMeta &&
+      !needsSecondaryWallets &&
+      !needsBudgets &&
+      !needsCards &&
+      !needsBeneficiaries &&
+      !needsMoneyRequests &&
+      !needsSavingsGoals &&
+      !needsRecurringBills &&
+      !needsRules
+    ) {
       return;
     }
 
-    const { rows, computedBalance } = buildDemoRows();
-    const nowIso = new Date().toISOString();
+    const now = new Date();
+    const nowIso = now.toISOString();
 
-    await db.transaction('rw', db.transactions, db.wallet, async () => {
-      await db.transactions.where('ownerId').equals(DEMO_OWNER_ID).delete();
-      await db.transactions.bulkAdd(rows);
-      await db.wallet.put({
-        id: DEMO_ACCOUNT_NUMBER,
-        ownerId: DEMO_OWNER_ID,
-        balance: computedBalance,
-        currency: 'TND',
-        updatedAt: nowIso,
-      });
-    });
+    const computedBalance = await db.transaction<number | null>(
+      'rw',
+      [
+        db.transactions,
+        db.wallet,
+        db.budgets,
+        db.cards,
+        db.beneficiaries,
+        db.money_requests,
+        db.savings_goals,
+        db.recurring_bills,
+        db.categorization_rules,
+      ],
+      async () => {
+        let seededBalance: number | null = null;
+        if (needsLedgerSeed) {
+          const built = buildDemoRows();
+          seededBalance = built.computedBalance;
+          await db.transactions.where('ownerId').equals(DEMO_OWNER_ID).delete();
+          await db.transactions.bulkAdd(built.rows);
+          await db.wallet.put({
+            id: DEMO_ACCOUNT_NUMBER,
+            ownerId: DEMO_OWNER_ID,
+            balance: built.computedBalance,
+            currency: 'TND',
+            label: 'Compte Principal',
+            walletType: 'MAIN',
+            isPrimary: true,
+            updatedAt: nowIso,
+          });
+        } else if (needsPrimaryMeta && existingWallet) {
+          await db.wallet.put({
+            ...existingWallet,
+            label: existingWallet.label || 'Compte Principal',
+            walletType: existingWallet.walletType || 'MAIN',
+            isPrimary: true,
+          });
+        }
 
-    if (typeof window !== 'undefined') {
+        if (needsSecondaryWallets) {
+          await db.wallet.bulkPut(buildDemoSecondaryWallets(nowIso));
+        }
+
+        if (needsBudgets) {
+          if (force) {
+            await db.budgets.where('ownerId').equals(DEMO_OWNER_ID).delete();
+          }
+          await db.budgets.bulkPut(buildDemoBudgets(now, nowIso));
+        }
+
+        if (needsCards) {
+          if (force) {
+            await db.cards.where('ownerId').equals(DEMO_OWNER_ID).delete();
+          }
+          await db.cards.put(buildDemoPrimaryCard(nowIso));
+        }
+
+        if (needsBeneficiaries) {
+          if (force) {
+            await db.beneficiaries.where('ownerId').equals(DEMO_OWNER_ID).delete();
+          }
+          await db.beneficiaries.bulkPut(buildDemoBeneficiaries(nowIso));
+        }
+
+        if (needsMoneyRequests) {
+          if (force) {
+            await db.money_requests.where('ownerId').equals(DEMO_OWNER_ID).delete();
+          }
+          await db.money_requests.bulkPut(buildDemoMoneyRequests(nowIso));
+        }
+
+        if (needsSavingsGoals) {
+          if (force) {
+            await db.savings_goals.where('ownerId').equals(DEMO_OWNER_ID).delete();
+          }
+          await db.savings_goals.bulkPut(buildDemoSavingsGoals(now, nowIso));
+        }
+
+        if (needsRecurringBills) {
+          if (force) {
+            await db.recurring_bills.where('ownerId').equals(DEMO_OWNER_ID).delete();
+          }
+          await db.recurring_bills.bulkPut(buildDemoRecurringBills(now, nowIso));
+        }
+
+        if (needsRules) {
+          if (force) {
+            await db.categorization_rules.where('ownerId').equals(DEMO_OWNER_ID).delete();
+          }
+          await db.categorization_rules.bulkPut(buildDemoRules(nowIso));
+        }
+
+        return seededBalance;
+      }
+    );
+
+    if (computedBalance !== null && typeof window !== 'undefined') {
       localStorage.setItem('sw_demo_balance', computedBalance.toFixed(3));
     }
   })();
@@ -399,7 +867,16 @@ export async function seedDemoData(force = false): Promise<void> {
 }
 
 export async function resetDemoData(): Promise<void> {
-  await db.transactions.where('ownerId').equals(DEMO_OWNER_ID).delete();
-  await db.wallet.delete(DEMO_ACCOUNT_NUMBER);
+  await Promise.all([
+    db.transactions.where('ownerId').equals(DEMO_OWNER_ID).delete(),
+    db.wallet.where('ownerId').equals(DEMO_OWNER_ID).delete(),
+    db.budgets.where('ownerId').equals(DEMO_OWNER_ID).delete(),
+    db.cards.where('ownerId').equals(DEMO_OWNER_ID).delete(),
+    db.beneficiaries.where('ownerId').equals(DEMO_OWNER_ID).delete(),
+    db.money_requests.where('ownerId').equals(DEMO_OWNER_ID).delete(),
+    db.savings_goals.where('ownerId').equals(DEMO_OWNER_ID).delete(),
+    db.recurring_bills.where('ownerId').equals(DEMO_OWNER_ID).delete(),
+    db.categorization_rules.where('ownerId').equals(DEMO_OWNER_ID).delete(),
+  ]);
   await seedDemoData(true);
 }

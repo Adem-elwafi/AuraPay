@@ -1,5 +1,5 @@
 import { AlertTriangle, Cloud, CloudOff, RefreshCw } from "lucide-react";
-import { openSyncCenter } from "./appEvents";
+import { useUiStore } from "../core/store";
 import { useTr } from "./useTr";
 import { useSyncEngine } from "../services/syncEngine";
 import { cn } from "../lib/cn";
@@ -13,6 +13,7 @@ export interface SyncStatusBadgeProps {
 
 export default function SyncStatusBadge({ className, compact = false, interactive = true }: SyncStatusBadgeProps) {
   const { isOnline, isSyncing, pendingCount, failedCount, hasCloudConnection, simulatedOffline } = useSyncEngine();
+  const openSyncDrawer = useUiStore((s) => s.openSyncDrawer);
   const tr = useTr();
 
   const offline = !isOnline || simulatedOffline;
@@ -66,7 +67,7 @@ export default function SyncStatusBadge({ className, compact = false, interactiv
   }
 
   return (
-    <button type="button" onClick={openSyncCenter} className={classes} title={label}>
+    <button type="button" onClick={openSyncDrawer} className={classes} title={label}>
       {content}
     </button>
   );

@@ -1,5 +1,6 @@
 package com.smartwallet.service;
 
+import com.smartwallet.dto.ChartDataPoint;
 import com.smartwallet.dto.DashboardStatsResponse;
 import com.smartwallet.model.Transaction;
 import com.smartwallet.model.Transaction.TransactionType;
@@ -15,12 +16,15 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -36,11 +40,12 @@ class AnalyticsServiceTest {
     @InjectMocks
     private AnalyticsService analyticsService;
 
-    private final Wallet mine = Wallet.builder().id(1L).build();
+    private final Wallet mine = Wallet.builder().id(1L).balance(new BigDecimal("500")).build();
     private final Wallet other = Wallet.builder().id(2L).build();
 
-    private final LocalDateTime thisMonth = YearMonth.now().atDay(1).atTime(12, 0);
-    private final LocalDateTime lastMonth = thisMonth.minusMonths(1);
+    private final LocalDateTime currentStart = YearMonth.now().atDay(1).atStartOfDay();
+    private final LocalDateTime previousStart = currentStart.minusMonths(1);
+    private final LocalDateTime nextStart = currentStart.plusMonths(1);
 
     private static Transaction tx(TransactionType type, Wallet sender, Wallet receiver, String amount, LocalDateTime at) {
         return Transaction.builder()
@@ -52,12 +57,22 @@ class AnalyticsServiceTest {
                 .build();
     }
 
-    private DashboardStatsResponse statsFor(Transaction... transactions) {
+    private void givenAlice() {
         User user = User.builder().id(10L).username("alice").build();
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
         when(walletRepository.findByUserId(10L)).thenReturn(Optional.of(mine));
-        when(transactionRepository.findAllByWalletId(1L)).thenReturn(List.of(transactions));
-        return analyticsService.getDashboardStats("alice");
+    }
+
+    /** Totaux renvoyés par les agrégats SQL, pour les bornes exactes du mois courant et du précédent. */
+    private DashboardStatsResponse statsFor(String revenues, String expenses, String previousRevenues, String previousExpenses) {
+        givenAlice();
+        when(transactionRepository.sumIncomingBetween(1L, currentStart, nextStart)).thenReturn(new BigDecimal(revenues));
+        when(transactionRepository.sumOutgoingBetween(1L, currentStart, nextStart)).thenReturn(new BigDecimal(expenses));
+        when(transactionRepository.sumIncomingBetween(1L, previousStart, currentStart)).thenReturn(new BigDecimal(previousRevenues));
+        when(transactionRepository.sumOutgoingBetween(1L, previousStart, currentStart)).thenReturn(new BigDecimal(previousExpenses));
+        DashboardStatsResponse stats = analyticsService.getDashboardStats("alice");
+        verify(transactionRepository, never()).findAllByWalletId(1L);
+        return stats;
     }
 
     private static void assertAmount(String expected, BigDecimal actual) {
@@ -66,10 +81,7 @@ class AnalyticsServiceTest {
 
     @Test
     void monthlyRevenuesExpensesAndSavings() {
-        DashboardStatsResponse stats = statsFor(
-                tx(TransactionType.CREDIT, mine, mine, "1000", thisMonth),
-                tx(TransactionType.DEBIT, mine, null, "200", thisMonth),
-                tx(TransactionType.DEBIT, mine, other, "50", thisMonth));
+        DashboardStatsResponse stats = statsFor("1000", "250", "0", "0");
 
         assertAmount("1000", stats.totalRevenues());
         assertAmount("250", stats.totalExpenses());
@@ -78,7 +90,7 @@ class AnalyticsServiceTest {
 
     @Test
     void incomingTransferIsRevenueNotSpending() {
-        DashboardStatsResponse stats = statsFor(tx(TransactionType.DEBIT, other, mine, "80", thisMonth));
+        DashboardStatsResponse stats = statsFor("80", "0", "0", "0");
 
         assertAmount("80", stats.totalRevenues());
         assertAmount("0", stats.totalExpenses());
@@ -87,11 +99,7 @@ class AnalyticsServiceTest {
 
     @Test
     void trendsCompareWithPreviousMonth() {
-        DashboardStatsResponse stats = statsFor(
-                tx(TransactionType.CREDIT, mine, mine, "300", thisMonth),
-                tx(TransactionType.DEBIT, mine, null, "50", thisMonth),
-                tx(TransactionType.CREDIT, mine, mine, "200", lastMonth),
-                tx(TransactionType.DEBIT, mine, null, "100", lastMonth));
+        DashboardStatsResponse stats = statsFor("300", "50", "200", "100");
 
         assertEquals(50.0, stats.revenuesTrend(), 0.001);
         assertEquals(-50.0, stats.expensesTrend(), 0.001);
@@ -100,9 +108,34 @@ class AnalyticsServiceTest {
 
     @Test
     void trendWithoutPreviousActivityIsFullOrZero() {
-        DashboardStatsResponse stats = statsFor(tx(TransactionType.CREDIT, mine, mine, "10", thisMonth));
+        DashboardStatsResponse stats = statsFor("10", "0", "0", "0");
 
         assertEquals(100.0, stats.revenuesTrend(), 0.001);
         assertEquals(0.0, stats.expensesTrend(), 0.001);
+    }
+
+    @Test
+    void getChartData() {
+        givenAlice();
+        LocalDate today = LocalDate.now();
+        LocalDate first = today.minusDays(29);
+        LocalDateTime noon = today.atTime(12, 0);
+        when(transactionRepository.findByWalletIdAndTimestampBetween(1L, first.atStartOfDay(), today.plusDays(1).atStartOfDay()))
+                .thenReturn(List.of(
+                        tx(TransactionType.CREDIT, mine, mine, "100", first.atTime(12, 0)),
+                        tx(TransactionType.DEBIT, other, mine, "80", noon),
+                        tx(TransactionType.DEBIT, mine, other, "30", noon),
+                        tx(TransactionType.DEBIT, mine, null, "20", noon)));
+
+        List<ChartDataPoint> points = analyticsService.getChartData("alice");
+
+        // Solde d'ouverture : 500 - (100 + 80 - 30 - 20) = 370
+        assertEquals(30, points.size());
+        assertEquals(first.toString(), points.get(0).date());
+        assertAmount("470", points.get(0).amount());
+        assertAmount("470", points.get(28).amount());
+        assertEquals(today.toString(), points.get(29).date());
+        assertAmount("500", points.get(29).amount());
+        verify(transactionRepository, never()).findAllByWalletId(1L);
     }
 }

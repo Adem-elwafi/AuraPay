@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Coins, Globe, Eye, EyeOff } from "lucide-react";
+import { Coins, Globe, Eye, EyeOff, RotateCcw } from "lucide-react";
 import { Card, CardHeader } from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import { useTr } from "../../components/useTr";
@@ -217,6 +217,29 @@ export default function GeneralSettingsTab() {
               </p>
             </div>
             <Switch checked={discreetMode} onToggle={toggleDiscreetMode} label={t("nav_discreet_mode")} />
+          </div>
+
+          <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between gap-3 flex-wrap">
+            <span className="text-xs text-[var(--muted)]">
+              {tr("settings_onboarding_hint", {
+                fr: "Reconfigurez la langue, la devise et le budget initial.",
+                ar: "أعد ضبط اللغة والعملة والميزانية الأولية.",
+                en: "Reconfigure language, currency and initial budget.",
+              })}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              to="/dashboard?onboarding=1"
+              data-testid="replay-onboarding-btn"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden />
+              {tr("settings_replay_onboarding", {
+                fr: "Relancer l'assistant de démarrage",
+                ar: "إعادة تشغيل معالج الإعداد",
+                en: "Replay setup wizard",
+              })}
+            </Button>
           </div>
         </div>
       </Card>

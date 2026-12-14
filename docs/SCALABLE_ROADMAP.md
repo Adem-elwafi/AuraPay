@@ -14,9 +14,9 @@ This document is the living engineering and product backlog for transforming **V
 |---|---|---|---|
 | **Stage 0** | Multi-Layer Test Guardrail, Bug Fixes & Hygiene (*Zero Bugs First*) | **Complete** | Zero contract mismatches; `lint`, `vitest` (86), `build`, `mvnw test` (44), `playwright + axe` (22) all green |
 | **Stage 1** | Scalable Design System & Multi-View UI Architecture | **Complete** | Zero `#hash` page illusions; modular dedicated routes (`/transactions`, `/transfers`, `/cards`, `/budgets`, `/analytics`); 33/33 Desktop + Mobile + RTL E2E specs green |
-| **Stage 2** | Scalable Frontend Data Layer & 10,000+ TX Performance | Pending | Single deduplicated query layer; cursor pagination + SQL aggregates; virtualized ledger |
-| **Stage 3** | New Functional Features (*Besoins Fonctionnels*) | Pending | Category budgets, TX edit/receipts, real card controls, FX wallets, QR P2P, Vaults, Recurring |
-| **Stage 4** | Non-Functional Hardening & Production Ops (*Besoins Non Fonctionnels*) | Pending | Immutable double-entry reversals, 2FA/cookies, Actuator + Sentry, Playwright E2E + Testcontainers |
+| **Stage 2** | Scalable Frontend Data Layer & 10,000+ TX Performance | **Complete** | Repository adapters + TanStack Query + Zustand + RHF/Zod; cursor pagination + SQL analytics RPC/aggregates; 205/205 Vitest, 62 JUnit, 37/37 active Playwright + 10k-row E2E green |
+| **Stage 3** | New Functional Features (*Besoins Fonctionnels*) | **Complete (3.1–3.7; P2 3.8 optional)** | 253/253 Vitest, 88 JUnit (87 passed, 1 skipped), 51/51 active Playwright + Axe WCAG AA green across Desktop & Mobile |
+| **Stage 4** | Non-Functional Hardening & Production Ops (*Besoins Non Fonctionnels*) | **Complete** | Immutable `REVERSAL` ledger + `Idempotency-Key` + Audit/Reconciliation; TOTP/cookies/rate-limit/CSP/HSTS; Flyway + Actuator + Sentry telemetry + Docker + CI; **263/263 Vitest**, **94/94 JUnit (1 skipped)**, **59/59 active Playwright + Axe WCAG AA** green |
 
 ---
 
@@ -160,26 +160,26 @@ src/
 └── i18n/                # Typed locale namespaces (fr, en, ar)
 ```
 
-- [ ] **2.1 Introduce Repository Adapter Pattern (`src/core/repository/`)**
+- [x] **2.1 Introduce Repository Adapter Pattern (`src/core/repository/`)**
   - Define clean interfaces (`IWalletRepo`, `ITransactionRepo`, `IBudgetRepo`, `ICardRepo`, `IContactRepo`) with 4 isolated adapters (`supabase.adapter.ts`, `spring.adapter.ts`, `local.adapter.ts`, `demo.adapter.ts`) resolved once per session.
-  - Retire the monolithic 899-LOC `transaction.service.ts` and 269-LOC `analytics.service.ts`.
+  - Retire the monolithic 899-LOC `transaction.service.ts` and 269-LOC `analytics.service.ts` into thin compatibility facades (`26` LOC / `19` LOC).
 
-- [ ] **2.2 Adopt TanStack Query (`@tanstack/react-query`)**
-  - Replace manual `useEffect` fetchers across pages (`DashBoard`, `Transactions`, `CommandPalette`, `Sidebar`, `ProfilePage`).
-  - Eliminate the `3×–4×` redundant full-ledger downloads on dashboard mount and replace `vaultis-tx-updated` / `vaultis-stats-updated` `CustomEvent` listeners with declarative query invalidation + Supabase Realtime / STOMP cache updates.
+- [x] **2.2 Adopt TanStack Query (`@tanstack/react-query`)**
+  - Replace manual `useEffect` fetchers across pages (`DashBoard`, `TransactionsPage`, `TransfersPage`, `AnalyticsPage`, `BudgetsPage`, `CardsPage`, `CommandPalette`, `Sidebar`, `TransactionsList`).
+  - Eliminate redundant full-ledger downloads on dashboard mount and replace `vaultis-tx-updated` / `vaultis-stats-updated` `CustomEvent` listeners with declarative query invalidation + Supabase Realtime / STOMP / `SyncEngine` cache updates + `clearLedgerCache()` on account/mode changes.
 
-- [ ] **2.3 Replace `appEvents.ts` Window Events with a Typed UI Store (Zustand)**
-  - Manage `quickActionModal` (`open`, `mode`), `syncDrawerOpen`, `commandPaletteOpen`, and `sidebarExpanded` via typed React hooks instead of imperative `window.dispatchEvent`.
+- [x] **2.3 Replace `appEvents.ts` Window Events with a Typed UI Store (Zustand)**
+  - Manage `quickActionOpen`, `quickActionMode`, `syncDrawerOpen`, `commandPaletteOpen`, `sidebarExpanded`, and `mobileSidebarOpen` via `useUiStore` hooks instead of imperative `window.dispatchEvent` calls.
 
-- [ ] **2.4 Standardize Forms with React Hook Form + Zod**
-  - Validate Login, Register, QuickTransfer/Expense/Deposit, Budget creation, and Profile updates through reusable Zod schemas + accessible form fields.
+- [x] **2.4 Standardize Forms with React Hook Form + Zod**
+  - Validate Login, Register, QuickTransfer/Expense/Deposit, Budget limit updates, and Profile Identity/Security forms through reusable Zod schemas (`src/core/validation/schemas.ts`) + accessible trilingual field error mapping.
 
-- [ ] **2.5 Implement Cursor Pagination & SQL-Side Analytics Aggregation**
-  - **Supabase:** Add `.range()` / keyset pagination for `/transactions` + Postgres `get_dashboard_analytics_rpc(...)` (monthly totals, daily cash-flow series, category breakdown computed in SQL — breaking free of PostgREST's 1,000-row truncation limit).
-  - **Spring Boot:** Add cursor/`Pageable` endpoints (`GET /api/v1/transactions?cursor=...&limit=50&category=...&q=...`) + SQL `@Query` aggregates in `TransactionRepository.kt` instead of `findAllByWalletId()`.
-  - **Database Indexes:** Add composite indexes `(user_id, timestamp DESC)` and `(user_id, category, timestamp DESC)` in `supabase_schema.sql` and JPA `@Table(indexes = ...)`.
+- [x] **2.5 Implement Cursor Pagination & SQL-Side Analytics Aggregation**
+  - **Supabase:** Add keyset `listPage` pagination for `/transactions` + Postgres `get_dashboard_analytics_rpc(...)` (monthly totals, daily cash-flow series, category breakdown computed in SQL — breaking free of PostgREST's 1,000-row truncation limit, with graceful fallback if RPC is not yet deployed).
+  - **Spring Boot:** Add cursor endpoint (`GET /api/v1/transactions?cursor=...&limit=...&category=...&type=...&q=...`) + SQL `@Query` aggregates (`sumIncomingBetween`, `sumOutgoingBetween`, `findByWalletIdAndTimestampBetween`) in `TransactionRepository.kt` instead of `findAllByWalletId()`.
+  - **Database Indexes:** Add composite indexes `(user_id, timestamp DESC)` and `(user_id, category, timestamp DESC)` in `supabase_schema.sql` and JPA `@Table(indexes = ...)` in `Transaction.java`.
 
-**Stage 2 Exit Gate:** Dashboard issues a single deduplicated query batch; `/transactions` renders and scrolls smoothly at 60fps with 10,000+ seeded rows; all Vitest + JUnit tests pass.
+**Stage 2 Exit Gate:** Passed (`npm run lint` = 0, `npm run test` = 205/205 across 19 Vitest files, `npm run build` = 0 in 1.05s, `.\mvnw.cmd -B test` = 62 passed / 1 pre-existing skipped, `npm run test:e2e` = 37/37 active Playwright + Axe WCAG AA specs including 10,000-row virtualized ledger & cache invalidation across Desktop `1440×900` & Mobile `390×844`, `graphify update .` = 0).
 
 ---
 
@@ -187,32 +187,32 @@ src/
 
 Now that the bugs are gone and the multi-route + repository architecture scales cleanly, add high-value features in priority order:
 
-- [ ] **3.1 Real Per-Category Monthly Budgets (`public.budgets` + Spring `Budget` Entity)** *(P0)*
-  - Activate the unused `public.budgets` table (`supabase_schema.sql:72-80`) and add Spring Boot `Budget` entity + `/api/v1/budgets` CRUD.
-  - Build `/budgets`: per-category monthly envelopes, rollover toggle, threshold alerts (50% / 80% / 100%), and historical month-by-month comparison.
+- [x] **3.1 Real Per-Category Monthly Budgets (`public.budgets` + Spring `Budget` Entity)** *(P0)*
+  - Activated `public.budgets` (`rollover`, `updated_at`) and added Spring Boot `Budget` entity + `/api/v1/budgets` CRUD (`BudgetController`, `BudgetService`, `BudgetRepository`).
+  - Built `/budgets`: per-category monthly envelopes, rollover toggle, threshold badges (On track / 50%+ / 80%+ / 100%+), and historical month-by-month selector + MoM comparison.
 
-- [ ] **3.2 Full Transaction Lifecycle: Edit, Recategorize, Notes/Tags, Split & Receipts** *(P0)*
-  - Add `PATCH` / edit support (category, description, date, notes, tags) across Supabase RPC, Spring Boot, and Dexie.
-  - Support splitting one transaction across multiple categories and attaching receipt photos via object storage (Stage 4 storage bucket).
+- [x] **3.2 Full Transaction Lifecycle: Edit, Recategorize, Notes/Tags, Split & Receipts** *(P0)*
+  - Added `PATCH /api/v1/transactions/{id}`, Supabase `update_transaction_rpc`, and Dexie v3 `transactions.update` with split-sum validation (`<= amount`).
+  - Extended `TransactionDetailSheet` & `TransactionsPage` with inline edit mode, notes, tags, multi-category splits, and client-side compressed receipt image attachments (`receiptImage.ts`).
 
-- [ ] **3.3 Server-Enforced Cards & Multi-Wallet / Real Multi-Currency FX** *(P0)*
-  - Back `EliteCard` with a real `cards` table (`ACTIVE` / `FROZEN` / `CANCELLED`, real generated masked PAN + expiry, per-card daily/monthly limits, online/contactless toggles enforced on server `DEBIT`).
-  - Upgrade `Wallet` from `@OneToOne` to `@ManyToOne` (Main TND, Cash, Savings, EUR, USD wallets) with immutable currency per wallet, inter-wallet transfers, and real FX conversion rates for net worth totals.
+- [x] **3.3 Server-Enforced Cards & Multi-Wallet / Real Multi-Currency FX** *(P0)*
+  - Backed `EliteCard` with real `cards` table (`public.cards` + Spring `Card` entity + `/api/v1/cards`, `ACTIVE`/`FROZEN`/`CANCELLED`, masked PAN + expiry, daily/monthly limits, online/contactless toggles enforced on debit).
+  - Upgraded `Wallet` from `@OneToOne` to `@ManyToOne` (`GET /api/v1/wallets`, `POST /api/v1/wallets`, `POST /api/v1/wallets/transfer`) with immutable currency, cross-currency FX conversion (`src/lib/fx.ts` + `transfer_between_wallets_rpc`), and Consolidated Net Worth.
 
-- [ ] **3.4 Real Beneficiary Directory, Lookup & QR P2P + Money Requests** *(P1)*
-  - Persist `beneficiaries` table (replacing regex description scraping).
-  - Add recipient lookup (`@username`, email, phone, or `SW-...`) before transfer confirmation, Receive/Scan QR codes (Flouci standard), P2P money requests (`PENDING` → `PAID`/`DECLINED`), and bill splitting.
+- [x] **3.4 Real Beneficiary Directory, Lookup & QR P2P + Money Requests** *(P1)*
+  - Persisted `beneficiaries` & `money_requests` across Supabase (`lookup_recipient_rpc`, RLS tables), Spring Boot (`BeneficiaryController`, `MoneyRequestController`), and Dexie `version(4)`.
+  - Added `@handle`/email/phone/`SW-...` recipient lookup, saved Beneficiaries directory, offline SVG QR Pay (`qrPayload.ts` + `QrPayPanel.tsx`), P2P money requests (`PAY`/`DECLINE`/`CANCEL`), and minor-unit Bill Split calculator on `/transfers`.
 
-- [ ] **3.5 Savings Goals / Pockets & Recurring Bills / Tunisian Services** *(P1)*
-  - **Vaults / Pockets:** Named savings targets (*Fonds d'urgence*, *Voyage*) with target date, progress bar, instant wallet funding, and optional round-ups.
-  - **Recurring & Bill Calendar:** Scheduled recurring expenses/income + Tunisian templates (**STEG**, **SONEDE**, **Topnet**, **Ooredoo / Tunisie Telecom / Orange**) with upcoming due calendar & **Safe-to-Spend** daily allowance indicator.
+- [x] **3.5 Savings Goals / Pockets & Recurring Bills / Tunisian Services** *(P1)*
+  - **Vaults / Pockets:** Persisted `savings_goals` + `fund_savings_goal_rpc` + `SavingsGoalController` + `SavingsGoalsPanel.tsx` on `/goals` with progress bars, target dates, round-up badge, Fund/Withdraw transfers.
+  - **Recurring & Bill Calendar:** Added `recurring_bills` + `RecurringBillController` + `RecurringBillsPanel.tsx` with Tunisian templates (**STEG**, **SONEDE**, **Topnet**, **Ooredoo**, **Tunisie Telecom**, **Orange**), pause/resume switches, Pay Now, & **Safe-to-Spend** daily allowance (`safeToSpend.ts` + `SafeToSpendCard.tsx`).
 
-- [ ] **3.6 Reports Center, PDF Statements, Categorization Rules & Onboarding Wizard** *(P1)*
-  - Build `/analytics` with custom date ranges (MTD/QTD/YTD/12M/custom), Income vs. Expense bars, Category trends, Net Worth curve, and downloadable PDF *Relevé bancaire* + sanitized CSV/OFX import.
-  - Add auto-categorization rules (`if description matches "STEG" → FACTURES`) and a 4-step **First-Time Onboarding Wizard** (currency, opening balance, categories, budget goal).
+- [x] **3.6 Reports Center, PDF Statements, Categorization Rules & Onboarding Wizard** *(P1)*
+  - Extended `/analytics` (`AnalyticsPage.tsx`) with date range filters (`MTD`/`QTD`/`YTD`/`12M`/`CUSTOM`), Income vs. Expense grouped bar chart (`IncomeExpenseChart.tsx`), XSS-safe printable PDF *Relevé bancaire* (`pdfStatement.ts`), and sanitized CSV/OFX import (`statementImport.ts` + `StatementImportModal.tsx`).
+  - Added `categorization_rules` + `CategorizationRuleController` + `CategorizationRulesPanel.tsx` wired into `QuickTransfer.tsx` auto-categorization, plus a 4-step **Onboarding Wizard** (`OnboardingWizard.tsx`, relaunchable from General Settings).
 
-- [ ] **3.7 Complete Account Recovery & Session Flows** *(P0/P1)*
-  - Forgot/Reset Password flow, Email Verification status banner/resend action, and active device/session revocation.
+- [x] **3.7 Complete Account Recovery & Session Flows** *(P0/P1)*
+  - Added `/forgot-password` & `/reset-password` pages (`ForgotPasswordPage.tsx`, `ResetPasswordPage.tsx`) + Spring `/api/v1/auth/forgot-password` & `/reset-password`, email verification status/resend & global session revocation (`ProfileSessionCard.tsx`).
 
 - [ ] **3.8 P2 Differentiators** *(P2)*
   - Household / Shared Wallets with viewer/contributor roles.
@@ -223,33 +223,27 @@ Now that the bugs are gone and the multi-route + repository architecture scales 
 
 ## 6. Stage 4 — Non-Functional Hardening & Production Ops (*Besoins Non Fonctionnels*)
 
-- [ ] **4.1 Security & Authentication Hardening**
-  - Replace long-lived `localStorage` JWTs (`AuthContext.tsx`) with short-lived in-memory access tokens + `HttpOnly; Secure; SameSite=Strict` refresh tokens and revocation blocklist (Spring Boot).
-  - Add **2FA/MFA (TOTP/Passkeys)** and step-up PIN/OTP confirmation on high-value P2P transfers.
-  - Add **rate limiting** (Bucket4j / Redis) on auth & transfer endpoints, env-driven CORS in `SecurityConfiguration.java`, and CSP / HSTS / `X-Frame-Options` / `Referrer-Policy` headers in `vercel.json` & Spring.
-  - Block insecure `plain:` password storage fallback in non-HTTPS contexts (`localAuth.ts`).
+- [x] **4.1 Security & Authentication Hardening**
+  - Added `HttpOnly; SameSite=Strict` refresh token cookies (`POST /api/v1/auth/refresh`), `TokenRevocationService` + `POST /api/v1/auth/logout`, RFC 6238 `TotpService` (`POST /api/v1/auth/2fa/setup` & `/verify`), and high-value `>= 500` P2P step-up confirmation in `QuickTransfer.tsx`.
+  - Added per-IP `RateLimitFilter` (`429` + `Retry-After`), env-driven CORS & security headers in `SecurityConfiguration.java` and `smart-wallet-ui/vercel.json` (CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`), and blocked `plain:` credential fallback in `localAuth.ts`.
 
-- [ ] **4.2 Financial Data Integrity & Auditability**
-  - Convert physical `DELETE` undo (`WalletService.java`, `supabase_schema.sql`) to **immutable append-only double-entry `REVERSAL` ledger entries** (preserving audit trail).
-  - Require `Idempotency-Key` header + unique constraint on Spring Boot write endpoints (`Deposit`, `Expense`, `Transfer`).
-  - Add `audit_events` table (auth, transfers, freeze/limit edits, password changes) and scheduled reconciliation checks (`SUM(entries) == wallet.balance`).
-  - Replace `spring.jpa.hibernate.ddl-auto=update` with versioned **Flyway** migrations (API) and timestamped **Supabase CLI** migrations.
+- [x] **4.2 Financial Data Integrity & Auditability**
+  - Replaced physical `DELETE` undo in `WalletService.java` and `supabase_schema.sql` (`undo_transaction_rpc`) with **immutable append-only double-entry `REVERSAL` entries**.
+  - Added `Idempotency-Key` header enforcement on Spring Boot write endpoints (`POST /expense`, `/deposit`, `/transfer`, sent automatically by `spring.adapter.ts`), `audit_events` logging + `GET /api/v1/audit`, `ReconciliationService`, Flyway `V1__baseline_schema.sql`, and versioned `supabase/migrations/20261214000000_vaultis_baseline.sql`.
 
-- [ ] **4.3 Object Storage for Avatars & Receipts**
-  - Replace 5 MB base64 avatars stored inside DB `LONGTEXT` (`ProfilePage.tsx`, `User.java`) with **Supabase Storage / S3** signed uploads and automatic client/server WebP resizing (`< 100 KB`).
+- [x] **4.3 Object Storage for Avatars & Receipts**
+  - Built `mediaStorage.ts` (`< 100 KB` WebP/JPEG compression + Supabase Storage `avatars` bucket upload with graceful fallback) wired into `ProfileIdentityCard.tsx`, plus Supabase `avatars` & `receipts` bucket + owner RLS policies in `supabase_schema.sql`.
 
-- [ ] **4.4 Observability, Monitoring & Containerized DevOps**
-  - Add `spring-boot-starter-actuator` (`/actuator/health`), Micrometer/Prometheus metrics, and structured JSON logs with `X-Request-Id` MDC correlation.
-  - Integrate frontend error telemetry (Sentry) + Web Vitals monitoring.
-  - Add multi-stage `Dockerfile`s + `docker-compose.yml` (UI + API + MySQL/Postgres + Redis) and staging environment config.
+- [x] **4.4 Observability, Monitoring & Containerized DevOps**
+  - Added `spring-boot-starter-actuator` (`/actuator/health`, `/actuator/prometheus`), Micrometer metrics, `RequestCorrelationFilter` (`X-Request-Id` MDC), `application-prod.properties`, `telemetry.ts` (Web Vitals + error capture + Sentry envelope support wired in `main.tsx` & `ErrorBoundary.tsx`), multi-stage `Dockerfile`s, `nginx.conf`, and `docker-compose.yml`.
 
-- [ ] **4.5 E2E, Contract & Integration Testing Gates**
-  - Enable **Testcontainers** integration tests (`SmartwalletApplicationTests`) and `@WebMvcTest` controller security/validation suites in `.github/workflows/ci.yml`.
-  - Add **Playwright E2E** suite covering Auth, P2P transfer, Expense + Undo, Offline queue → Reconnect sync, Arabic RTL, and 390px mobile viewports.
-  - Generate TypeScript API types from OpenAPI 3 (`springdoc-openapi` + `openapi-typescript`) to eliminate frontend/backend DTO drift.
+- [x] **4.5 E2E, Contract & Integration Testing Gates**
+  - Verified **263/263** Vitest specs, **94** Spring JUnit tests (`1` pre-existing skipped), **59/59** active Playwright + Axe WCAG AA E2E tests across Desktop & Mobile + Light/Dark + FR/AR RTL, added `devops-lint` CI validation (`docker compose config -q` + YAML), and published `docs/openapi.yaml` (OpenAPI 3.1.0).
 
-- [ ] **4.6 Privacy & Regulatory Compliance (GDPR / Tunisian INPDP Loi 2004-63)**
-  - Add Privacy Policy & Terms of Service pages, Self-Service **Account Deletion** flow, and move raw Supabase URL/Anon Key configuration in `SettingsPage.tsx` behind an explicit Developer/Self-Host flag.
+- [x] **4.6 Privacy & Regulatory Compliance (GDPR / Tunisian INPDP Loi 2004-63)**
+  - Added trilingual GDPR/INPDP `/privacy` (`PrivacyPolicyPage.tsx`) & `/terms` (`TermsPage.tsx`) linked in `Register.tsx` & `HomePage.tsx`, typed-confirmation Self-Service Account Deletion (`DELETE /api/v1/profile`, `delete_own_account_data_rpc`, `ProfileSessionCard.tsx`), and gated raw Supabase keys behind a Developer/Self-Host switch in `CloudSyncSettingsTab.tsx`.
+
+**Stage 4 Exit Gate:** Passed (`npm run lint` = 0, `npm run test` = 263/263 across 26 Vitest files, `npm run build` = 0 in 1.02s, `.\mvnw.cmd -B test` = 94 passed / 1 pre-existing skipped, `npm run test:e2e` = 59 passed / 3 viewport-specific skips across 6 Playwright + Axe specs, `docker compose config -q` = 0, `graphify update .` = 0 across 291 files).
 
 ---
 

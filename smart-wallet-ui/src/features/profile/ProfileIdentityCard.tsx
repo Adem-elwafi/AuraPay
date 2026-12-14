@@ -1,4 +1,6 @@
 import { useState, type FormEvent, type ChangeEvent } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
   AtSign,
@@ -6,6 +8,7 @@ import {
   CheckCircle2,
   Copy,
   CreditCard,
+  Loader2,
   Mail,
   RefreshCw,
   Trash2,
@@ -13,7 +16,7 @@ import {
   Wallet as WalletIcon,
 } from "lucide-react";
 import api, { getApiErrorMessage } from "../../api/axiosConfig";
-import type { Profile, UpdateProfileRequest } from "../../api/types";
+import type { Profile } from "../../api/types";
 import { useAuth } from "../../context/AuthContext";
 import { Card, CardContent, CardFooter, CardHeader } from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
@@ -23,7 +26,9 @@ import { useLanguage } from "../../context/LanguageContext";
 import { usePreferences } from "../../context/PreferencesContext";
 import { useToast } from "../../context/ToastContext";
 import { formatMoney } from "../../lib/format";
+import { uploadAvatarMedia } from "../../lib/mediaStorage";
 import { supabase } from "../../lib/supabase";
+import { createProfileIdentityFormSchema, translateValidation, type ProfileIdentityFormValues } from "../../core/validation";
 
 export type SessionMode = "cloud" | "local" | "demo" | "api";
 
@@ -47,7 +52,7 @@ export function ProfileAlert({ tone, title, message }: { tone: "error" | "succes
   );
 }
 
-const toFormData = (p: Profile | null): UpdateProfileRequest => ({
+const toFormData = (p: Profile | null): ProfileIdentityFormValues => ({
   email: p?.email || "",
   fullName: p?.fullName || "",
   avatarUrl: p?.avatarUrl || "",
@@ -68,13 +73,33 @@ export default function ProfileIdentityCard({ mode, profile, onProfileSaved, onD
   const { currency, discreetMode } = usePreferences();
   const { showToast } = useToast();
 
-  const [formData, setFormData] = useState(() => toFormData(profile));
   const [saving, setSaving] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
+  // Local accounts have nowhere to store a picture
+  const avatarEditable = mode !== "local";
+  const emailEditable = mode !== "cloud";
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    clearErrors,
+    control,
+    formState: { errors },
+  } = useForm<ProfileIdentityFormValues>({
+    resolver: zodResolver(createProfileIdentityFormSchema({ emailEditable })),
+    defaultValues: toFormData(profile),
+    reValidateMode: "onSubmit",
+  });
+  const fullName = useWatch({ control, name: "fullName" });
+  const avatarUrl = useWatch({ control, name: "avatarUrl" });
+
   const displayName =
-    formData.fullName?.trim() || profile?.fullName || profile?.username || tr("profile_member", { fr: "Membre", ar: "عضو", en: "Member" });
+    fullName.trim() || profile?.fullName || profile?.username || tr("profile_member", { fr: "Membre", ar: "عضو", en: "Member" });
 
   const initials = (() => {
     const parts = displayName.trim().split(/\s+/).filter(Boolean);
@@ -82,9 +107,6 @@ export default function ProfileIdentityCard({ mode, profile, onProfileSaved, onD
     return (parts[0] ?? "SW").substring(0, 2).toUpperCase();
   })();
 
-  // Local accounts have nowhere to store a picture
-  const avatarEditable = mode !== "local";
-  const emailEditable = mode !== "cloud";
   const accountNumber = wallet?.accountNumber ?? "—";
 
   const clearAlerts = () => {
@@ -92,72 +114,86 @@ export default function ProfileIdentityCard({ mode, profile, onProfileSaved, onD
     setSuccess(null);
   };
 
-  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-    clearAlerts();
-  };
+  const field = (name: "fullName" | "email") =>
+    register(name, {
+      onChange: () => {
+        clearErrors(name);
+        clearAlerts();
+      },
+    });
 
-  const handleImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setError(
-        tr("profile_image_too_large", {
-          fr: "L'image est trop volumineuse (maximum 5 Mo).",
-          ar: "الصورة كبيرة جداً (الحد الأقصى 5 ميغابايت).",
-          en: "The image is too large (5 MB maximum).",
-        })
-      );
+
+    if (mode === "demo") {
+      onDemoAttempt();
       return;
     }
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setFormData((prev) => ({ ...prev, avatarUrl: reader.result as string }));
-      clearAlerts();
-    };
-    reader.readAsDataURL(file);
+
+    setUploadingAvatar(true);
+    clearAlerts();
+    try {
+      const url = await uploadAvatarMedia(file, profile?.id ? String(profile.id) : undefined);
+      setValue("avatarUrl", url, { shouldDirty: true });
+      showToast({
+        type: "success",
+        message: tr("profile_avatar_ready", {
+          fr: "Photo optimisée. Enregistrez votre profil pour l'appliquer.",
+          ar: "تم تحسين الصورة. احفظ ملفك الشخصي لتطبيقها.",
+          en: "Photo optimized. Save your profile to apply it.",
+        }),
+      });
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : tr("profile_avatar_upload_failed", {
+              fr: "Impossible de traiter cette image.",
+              ar: "تعذرت معالجة هذه الصورة.",
+              en: "Could not process this image.",
+            });
+      setError(msg);
+      showToast({ type: "error", message: msg });
+    } finally {
+      setUploadingAvatar(false);
+    }
   };
 
   const handleRemoveAvatar = () => {
-    setFormData((prev) => ({ ...prev, avatarUrl: "" }));
+    setValue("avatarUrl", "");
     clearAlerts();
   };
 
-  const saveCloudProfile = async (): Promise<Profile> => {
+  const saveCloudProfile = async (data: ProfileIdentityFormValues): Promise<Profile> => {
     if (!supabase || !profile) throw new Error("Supabase unavailable");
-    const fullName = formData.fullName?.trim() || "";
+    const fullName = data.fullName;
     const username = profile.username || undefined;
     const { error: upsertError } = await supabase.from("profiles").upsert({
       id: profile.id,
       full_name: fullName,
       username,
       email: profile.email,
-      avatar_url: formData.avatarUrl || null,
+      avatar_url: data.avatarUrl || null,
       updated_at: new Date().toISOString(),
     });
     if (upsertError) throw new Error(upsertError.message);
     const { error: authError } = await supabase.auth.updateUser({ data: { full_name: fullName, username } });
     if (authError) throw new Error(authError.message);
-    return { ...profile, fullName, avatarUrl: formData.avatarUrl || "" };
+    return { ...profile, fullName, avatarUrl: data.avatarUrl };
   };
 
-  const handleSubmitProfile = async (e: FormEvent) => {
-    e.preventDefault();
-    if (mode === "demo") {
-      onDemoAttempt();
-      return;
-    }
+  const saveProfile = async (data: ProfileIdentityFormValues) => {
     setSaving(true);
     clearAlerts();
 
     try {
       const updated =
-        mode === "cloud" ? await saveCloudProfile() : (await api.put<Profile>("/v1/profile/me", formData)).data;
+        mode === "cloud" ? await saveCloudProfile(data) : (await api.put<Profile>("/v1/profile/me", data)).data;
 
       onProfileSaved(updated);
-      setFormData(toFormData(updated));
+      reset(toFormData(updated));
       const message = tr("profile_saved", {
         fr: "Votre profil a été mis à jour avec succès.",
         ar: "تم تحديث ملفك الشخصي بنجاح.",
@@ -179,6 +215,16 @@ export default function ProfileIdentityCard({ mode, profile, onProfileSaved, onD
     }
   };
 
+  const handleSubmitProfile = (e: FormEvent) => {
+    e.preventDefault();
+    if (mode === "demo") {
+      onDemoAttempt();
+      return;
+    }
+    clearAlerts();
+    void handleSubmit(saveProfile)(e);
+  };
+
   const copyAccountNumber = async () => {
     if (!wallet?.accountNumber) return;
     try {
@@ -196,9 +242,9 @@ export default function ProfileIdentityCard({ mode, profile, onProfileSaved, onD
 
         <CardContent className="mt-2 flex flex-col items-center">
           <div className="relative my-4 h-28 w-28 rounded-full overflow-hidden ring-4 ring-[var(--accent)] ring-offset-4 ring-offset-[var(--bg)] bg-[var(--surface-2)] flex items-center justify-center shadow-sm">
-            {formData.avatarUrl ? (
+            {avatarUrl ? (
               <img
-                src={formData.avatarUrl}
+                src={avatarUrl}
                 alt={tr("profile_avatar_alt", { fr: "Avatar utilisateur", ar: "صورة المستخدم", en: "User avatar" })}
                 className="h-full w-full object-cover"
               />
@@ -216,14 +262,28 @@ export default function ProfileIdentityCard({ mode, profile, onProfileSaved, onD
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <label
                 htmlFor="avatar-upload"
+                aria-disabled={saving || uploadingAvatar}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] shadow-2xs transition cursor-pointer"
               >
-                <Camera className="h-3.5 w-3.5 text-[var(--accent)]" />
-                {tr("profile_upload_photo", { fr: "Importer une photo", ar: "رفع صورة", en: "Upload a photo" })}
+                {uploadingAvatar ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" aria-hidden />
+                ) : (
+                  <Camera className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden />
+                )}
+                {uploadingAvatar
+                  ? t("loading")
+                  : tr("profile_upload_photo", { fr: "Importer une photo", ar: "رفع صورة", en: "Upload a photo" })}
               </label>
-              <input id="avatar-upload" type="file" accept="image/*" onChange={handleImageUpload} disabled={saving} className="sr-only" />
+              <input
+                id="avatar-upload"
+                type="file"
+                accept="image/*"
+                onChange={(e) => void handleImageUpload(e)}
+                disabled={saving || uploadingAvatar}
+                className="sr-only"
+              />
 
-              {formData.avatarUrl && (
+              {avatarUrl && (
                 <button
                   type="button"
                   onClick={handleRemoveAvatar}
@@ -272,7 +332,7 @@ export default function ProfileIdentityCard({ mode, profile, onProfileSaved, onD
         </div>
       </Card>
 
-      <form onSubmit={handleSubmitProfile}>
+      <form noValidate onSubmit={handleSubmitProfile}>
         <Card>
           <CardHeader title={t("personal_info")} icon={UserIcon} />
           <CardContent className="space-y-5">
@@ -281,21 +341,19 @@ export default function ProfileIdentityCard({ mode, profile, onProfileSaved, onD
 
             <TextField
               id="fullName"
-              name="fullName"
               label={t("full_name")}
               icon={UserIcon}
-              value={formData.fullName || ""}
-              onChange={handleInputChange}
+              {...field("fullName")}
+              error={translateValidation(tr, errors.fullName?.message)}
               disabled={saving}
             />
             <TextField
               id="email"
-              name="email"
               type="email"
               label={t("email")}
               icon={Mail}
-              value={formData.email || ""}
-              onChange={handleInputChange}
+              {...field("email")}
+              error={translateValidation(tr, errors.email?.message)}
               disabled={saving || !emailEditable}
             />
             <TextField id="username" name="username" label={t("username")} icon={AtSign} value={profile?.username || ""} disabled />
@@ -308,14 +366,14 @@ export default function ProfileIdentityCard({ mode, profile, onProfileSaved, onD
               variant="ghost"
               onClick={() => {
                 if (!profile) return;
-                setFormData(toFormData(profile));
+                reset(toFormData(profile));
                 clearAlerts();
               }}
               disabled={saving}
             >
               <RefreshCw className="h-4 w-4" /> {t("reset")}
             </Button>
-            <Button type="submit" variant="primary" loading={saving} disabled={saving || !profile}>
+            <Button type="submit" variant="primary" loading={saving} disabled={saving || uploadingAvatar || !profile}>
               {saving ? t("loading") : t("save")}
             </Button>
           </CardFooter>

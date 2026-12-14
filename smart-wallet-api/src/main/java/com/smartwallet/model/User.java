@@ -43,8 +43,15 @@ public class User implements UserDetails {
     @Column(nullable = false)
     private String password;
 
+    @Column(name = "totp_secret", length = 128)
+    private String totpSecret;
+
+    @Column(name = "totp_enabled", nullable = false)
+    @Builder.Default
+    private boolean totpEnabled = false;
 
     @ElementCollection(fetch = FetchType.EAGER)
+    @Builder.Default
     private Set<String> roles = new HashSet<>();
 
     @Override

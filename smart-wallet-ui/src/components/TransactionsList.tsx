@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { QueryClientContext, QueryClientProvider } from "@tanstack/react-query";
 import {
   AlertCircle,
   CloudOff,
@@ -12,8 +13,8 @@ import {
   X,
 } from "lucide-react";
 import type { DisplayTransaction, TransactionResponse } from "../api/types";
-import { getTransactionHistory } from "../services/transaction.service";
-import { isTransactionInflow } from "../services/analytics.service";
+import { queryClient, useTransactionHistoryQuery } from "../core/query";
+import { isTransactionInflow } from "../core/repository";
 import { buildCsv } from "../lib/csv";
 import { formatDateTime, formatMoney } from "../lib/format";
 import { useLanguage } from "../context/LanguageContext";
@@ -100,7 +101,7 @@ const NAME_FIELDS: Record<Language, "nameFr" | "nameEn" | "nameAr"> = {
   ar: "nameAr",
 };
 
-const TransactionsList: React.FC<TransactionsListProps> = ({
+const TransactionsListContent: React.FC<TransactionsListProps> = ({
   transactions: initialTransactions,
   autoLoad = false,
   onLoad,
@@ -111,9 +112,17 @@ const TransactionsList: React.FC<TransactionsListProps> = ({
   const tr = useTr();
   const { currency, categories, discreetMode } = usePreferences();
 
-  const [fetchedTransactions, setFetchedTransactions] = useState<DisplayTransaction[]>([]);
-  const [loading, setLoading] = useState(() => Boolean(autoLoad && initialTransactions === undefined));
-  const [error, setError] = useState<string | null>(null);
+  const shouldLoad = Boolean(autoLoad && initialTransactions === undefined);
+  const historyQuery = useTransactionHistoryQuery({ enabled: shouldLoad });
+  const loading = shouldLoad && historyQuery.isPending;
+  const error =
+    shouldLoad && historyQuery.isError
+      ? tr("tx_load_error", {
+          fr: "Impossible de charger l'historique des transactions",
+          en: "Unable to load transaction history",
+          ar: "تعذر تحميل سجل المعاملات",
+        })
+      : null;
 
   // Filter States
   const [searchQuery, setSearchQuery] = useState("");
@@ -123,10 +132,20 @@ const TransactionsList: React.FC<TransactionsListProps> = ({
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
 
-  const transactions = useMemo(
-    () => (Array.isArray(initialTransactions) ? initialTransactions : fetchedTransactions),
-    [initialTransactions, fetchedTransactions]
+  const transactions = useMemo<DisplayTransaction[]>(
+    () =>
+      Array.isArray(initialTransactions)
+        ? initialTransactions
+        : Array.isArray(historyQuery.data)
+          ? historyQuery.data
+          : [],
+    [initialTransactions, historyQuery.data]
   );
+
+  useEffect(() => {
+    if (!shouldLoad || !historyQuery.isSuccess || !Array.isArray(historyQuery.data)) return;
+    onLoad?.(historyQuery.data);
+  }, [shouldLoad, historyQuery.isSuccess, historyQuery.data, onLoad]);
 
   // Build category map from active preferences + legacy i18n keys
   const categoryOptions = useMemo(() => {
@@ -188,42 +207,6 @@ const TransactionsList: React.FC<TransactionsListProps> = ({
     setCustomFrom("");
     setCustomTo("");
   };
-
-  useEffect(() => {
-    if (!autoLoad || initialTransactions !== undefined) return;
-    let cancelled = false;
-    Promise.resolve()
-      .then(() => {
-        if (cancelled) return null;
-        setLoading(true);
-        setError(null);
-        return getTransactionHistory();
-      })
-      .then((data) => {
-        if (cancelled || !data) return;
-        const safeData = Array.isArray(data) ? data : [];
-        setFetchedTransactions(safeData);
-        onLoad?.(safeData);
-      })
-      .catch((err) => {
-        console.error("Error loading transactions:", err);
-        if (!cancelled) {
-          setError(
-            tr("tx_load_error", {
-              fr: "Impossible de charger l'historique des transactions",
-              en: "Unable to load transaction history",
-              ar: "تعذر تحميل سجل المعاملات",
-            })
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [autoLoad, initialTransactions, onLoad, tr]);
 
   // Filter Logic
   const filteredTransactions = useMemo(() => {
@@ -555,6 +538,18 @@ const TransactionsList: React.FC<TransactionsListProps> = ({
       </div>
     </div>
   );
+};
+
+const TransactionsList: React.FC<TransactionsListProps> = (props) => {
+  const existingClient = useContext(QueryClientContext);
+  if (!existingClient) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <TransactionsListContent {...props} />
+      </QueryClientProvider>
+    );
+  }
+  return <TransactionsListContent {...props} />;
 };
 
 export default TransactionsList;

@@ -1,5 +1,6 @@
-/** Window events and session checks shared by the app chrome. */
-export type QuickActionMode = "expense" | "deposit" | "p2p";
+import { useUiStore, type QuickActionMode } from "../core/store";
+
+export type { QuickActionMode };
 
 /** The quick-action sheet lives on the dashboard: go there first if needed. */
 export function openQuickAction(
@@ -7,20 +8,19 @@ export function openQuickAction(
   pathname: string,
   navigate: (to: string, options?: { state?: unknown }) => void
 ) {
-  if (pathname === "/dashboard") {
-    window.dispatchEvent(new CustomEvent("open-quick-action", { detail: { mode } }));
-  } else {
+  useUiStore.getState().openQuickAction(mode);
+  if (pathname !== "/dashboard") {
     // The dashboard reads this state once it has mounted.
     navigate("/dashboard", { state: { quickAction: mode } });
   }
 }
 
 export function openSyncCenter() {
-  window.dispatchEvent(new CustomEvent("open-sync-center"));
+  useUiStore.getState().openSyncDrawer();
 }
 
 export function openCommandPalette() {
-  window.dispatchEvent(new CustomEvent("open-command-palette"));
+  useUiStore.getState().openCommandPalette();
 }
 
 export function isDemoSession(): boolean {

@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { LanguageProvider } from '../../context/LanguageContext'
+import { useUiStore } from '../../core/store'
 import SyncStatusBadge from '../SyncStatusBadge'
 
 const renderBadge = () =>
@@ -11,6 +12,10 @@ const renderBadge = () =>
     </LanguageProvider>,
   )
 
+beforeEach(() => {
+  useUiStore.getState().resetUiStore()
+})
+
 describe('SyncStatusBadge', () => {
   it('shows local mode when no cloud is configured', () => {
     renderBadge()
@@ -18,13 +23,11 @@ describe('SyncStatusBadge', () => {
   })
 
   it('opens the sync center on click', async () => {
-    const listener = vi.fn()
-    window.addEventListener('open-sync-center', listener)
     renderBadge()
+    expect(useUiStore.getState().syncDrawerOpen).toBe(false)
 
     await userEvent.click(screen.getByRole('button'))
 
-    expect(listener).toHaveBeenCalledTimes(1)
-    window.removeEventListener('open-sync-center', listener)
+    expect(useUiStore.getState().syncDrawerOpen).toBe(true)
   })
 })

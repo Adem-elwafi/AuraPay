@@ -11,6 +11,7 @@ import {
   History,
   Languages,
   LayoutDashboard,
+  PiggyBank,
   RefreshCw,
   Search,
   Send,
@@ -22,15 +23,14 @@ import {
   WifiOff,
 } from "lucide-react";
 import { Kbd } from "./ui/primitives";
-import { openQuickAction, openSyncCenter, type QuickActionMode } from "./appEvents";
 import { useDialog } from "./useDialog";
 import { useTr } from "./useTr";
 import { useLanguage } from "../context/LanguageContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { useTheme } from "../theme/ThemeProvider";
 import { resolveCategoryLabel } from "../core/categories";
-import { getTransactionHistory } from "../services/transaction.service";
-import type { TransactionResponse } from "../api/types";
+import { useTransactionHistoryQuery } from "../core/query";
+import { useUiStore, type QuickActionMode } from "../core/store";
 import { formatMoney, formatShortDate } from "../lib/format";
 import type { Language } from "../lib/i18n";
 import { cn } from "../lib/cn";
@@ -53,11 +53,22 @@ const normalize = (value: string) =>
   value.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 export default function CommandPalette() {
-  const [isOpen, setIsOpen] = useState(false);
+  const isOpen = useUiStore((s) => s.commandPaletteOpen);
+  const closeCommandPalette = useUiStore((s) => s.closeCommandPalette);
+  const toggleCommandPalette = useUiStore((s) => s.toggleCommandPalette);
+  const openQuickAction = useUiStore((s) => s.openQuickAction);
+  const openSyncDrawer = useUiStore((s) => s.openSyncDrawer);
+
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
-  // null while loading
-  const [transactions, setTransactions] = useState<TransactionResponse[] | null>(null);
+  const [prevOpen, setPrevOpen] = useState(isOpen);
+  if (isOpen !== prevOpen) {
+    setPrevOpen(isOpen);
+    if (isOpen) {
+      setQuery("");
+      setActiveIndex(0);
+    }
+  }
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -69,54 +80,33 @@ export default function CommandPalette() {
 
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const openRef = useRef(false);
 
   const close = useCallback(() => {
-    openRef.current = false;
-    setIsOpen(false);
-  }, []);
+    setQuery("");
+    setActiveIndex(0);
+    closeCommandPalette();
+  }, [closeCommandPalette]);
   const { panelRef, onKeyDown: onDialogKeyDown } = useDialog(isOpen, close, inputRef);
 
-  // ⌘K / Ctrl+K toggles; the navbar triggers open it through a window event
+  // ⌘K / Ctrl+K toggles the palette in the UI store
   useEffect(() => {
-    const open = () => {
-      if (openRef.current) return;
-      openRef.current = true;
-      setQuery("");
-      setActiveIndex(0);
-      setTransactions(null);
-      setIsOpen(true);
-    };
     const onKey = (e: globalThis.KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (openRef.current) close();
-        else open();
+        toggleCommandPalette();
       }
     };
     window.addEventListener("keydown", onKey);
-    window.addEventListener("open-command-palette", open);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("open-command-palette", open);
-    };
-  }, [close]);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggleCommandPalette]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    let cancelled = false;
-    getTransactionHistory()
-      .then((data) => {
-        if (!cancelled) setTransactions(data);
-      })
-      .catch((err) => {
-        console.warn("[CommandPalette] history unavailable:", err);
-        if (!cancelled) setTransactions([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen]);
+  const { data: transactionsData, isLoading: isLoadingTransactions } = useTransactionHistoryQuery({
+    enabled: isOpen,
+  });
+  const transactions = useMemo(
+    () => (isLoadingTransactions ? null : (transactionsData ?? [])),
+    [isLoadingTransactions, transactionsData]
+  );
 
   const categoryLabel = useCallback(
     (category: string | null) =>
@@ -125,7 +115,12 @@ export default function CommandPalette() {
   );
 
   const commands = useMemo<PaletteItem[]>(() => {
-    const quick = (mode: QuickActionMode) => () => openQuickAction(mode, location.pathname, navigate);
+    const quick = (mode: QuickActionMode) => () => {
+      openQuickAction(mode);
+      if (location.pathname !== "/dashboard") {
+        navigate("/dashboard", { state: { quickAction: mode } });
+      }
+    };
     const command = (
       id: string,
       label: string,
@@ -162,7 +157,7 @@ export default function CommandPalette() {
         tr("cmd_open_sync", { fr: "Ouvrir le centre de synchronisation", en: "Open sync center", ar: "فتح مركز المزامنة" }),
         "sync synchronisation queue offline",
         RefreshCw,
-        openSyncCenter
+        openSyncDrawer
       ),
       command(
         "theme",
@@ -222,6 +217,14 @@ export default function CommandPalette() {
         () => navigate("/budgets"),
         "navigation"
       ),
+      command(
+        "go-goals",
+        tr("nav_goals", { fr: "Objectifs & Factures", en: "Goals & Bills", ar: "الأهداف والفواتير" }),
+        "goals bills objectifs factures savings epargne",
+        PiggyBank,
+        () => navigate("/goals"),
+        "navigation"
+      ),
       command("go-analytics", t("nav_analytics"), "analytics analyses statistics statistiques", BarChart3, () => navigate("/analytics"), "navigation"),
       command("go-settings", t("nav_settings"), "settings reglages parametres", Settings, () => navigate("/settings"), "navigation"),
       command("go-profile", t("nav_profile"), "profile profil account compte", User, () => navigate("/profile"), "navigation"),
@@ -233,6 +236,8 @@ export default function CommandPalette() {
     setLanguage,
     location.pathname,
     navigate,
+    openQuickAction,
+    openSyncDrawer,
     toggleTheme,
     discreetMode,
     toggleDiscreetMode,

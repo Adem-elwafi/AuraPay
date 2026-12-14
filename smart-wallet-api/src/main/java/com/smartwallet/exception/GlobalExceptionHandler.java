@@ -30,6 +30,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
     }
 
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<String> handleIllegalState(IllegalStateException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+    }
+
     // Identifiants invalides au login (BadCredentialsException, UsernameNotFoundException…)
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<String> handleAuthentication(AuthenticationException e) {

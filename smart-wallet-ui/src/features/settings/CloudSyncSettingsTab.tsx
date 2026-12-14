@@ -25,9 +25,29 @@ export default function CloudSyncSettingsTab() {
 
   // Supabase Cloud Configuration
   const [supabaseConfig] = useState(getSupabaseConfig);
+  const [devCloudEnabled, setDevCloudEnabled] = useState<boolean>(
+    () => typeof window !== "undefined" && localStorage.getItem("sw_dev_cloud_mode") === "true"
+  );
   const [inputUrl, setInputUrl] = useState(supabaseConfig.url || "");
   const [inputKey, setInputKey] = useState(supabaseConfig.anonKey || "");
   const [showSupabaseForm, setShowSupabaseForm] = useState(!supabaseConfig.isConfigured);
+
+  const devModeLabel = tr("settings_cloud_dev_mode", {
+    fr: "Mode Développeur / Auto-hébergement",
+    en: "Developer / Self-Host mode",
+    ar: "وضع المطور / الاستضافة الذاتية",
+  });
+
+  const handleToggleDevCloud = () => {
+    const next = !devCloudEnabled;
+    setDevCloudEnabled(next);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("sw_dev_cloud_mode", String(next));
+    }
+    if (next && !supabaseConfig.isConfigured) {
+      setShowSupabaseForm(true);
+    }
+  };
 
   const notifyError = (message: string) => showToast({ type: "error", message });
 
@@ -98,11 +118,17 @@ export default function CloudSyncSettingsTab() {
               <p className="text-xs text-[var(--muted)] mt-0.5 break-all">
                 {supabaseConfig.isConfigured ? (
                   <bdi>{supabaseConfig.url}</bdi>
-                ) : (
+                ) : devCloudEnabled ? (
                   tr("settings_cloud_hint", {
                     fr: "Renseignez vos 2 clés ci-dessous pour activer la sauvegarde Cloud.",
                     ar: "أدخل المفتاحين أدناه لتفعيل الحفظ السحابي.",
                     en: "Enter your two keys below to enable cloud backup.",
+                  })
+                ) : (
+                  tr("settings_cloud_dev_hint", {
+                    fr: "Activez le mode Développeur / Auto-hébergement pour configurer vos propres clés Supabase.",
+                    ar: "فعّل وضع المطور / الاستضافة الذاتية لإعداد مفاتيح Supabase الخاصة بك.",
+                    en: "Enable Developer / Self-Host mode to configure your own Supabase keys.",
                   })
                 )}
               </p>
@@ -113,16 +139,49 @@ export default function CloudSyncSettingsTab() {
             <Button size="sm" variant="outline" onClick={() => void handleDisconnectSupabase()} className="shrink-0 text-xs">
               {tr("settings_cloud_disconnect", { fr: "Déconnecter / Changer", ar: "قطع الاتصال / تغيير", en: "Disconnect / Change" })}
             </Button>
-          ) : (
+          ) : devCloudEnabled ? (
             <Button size="sm" variant="outline" onClick={() => setShowSupabaseForm((v) => !v)} className="shrink-0 text-xs">
               {showSupabaseForm
                 ? tr("settings_cloud_hide", { fr: "Masquer le formulaire", ar: "إخفاء النموذج", en: "Hide form" })
                 : tr("settings_cloud_show", { fr: "Configurer les clés", ar: "إعداد المفاتيح", en: "Configure keys" })}
             </Button>
-          )}
+          ) : null}
         </div>
 
-        {!supabaseConfig.isConfigured && showSupabaseForm && (
+        <div className="mt-4 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-3.5 flex items-center justify-between gap-3">
+          <label htmlFor="cloud-dev-mode-switch" className="min-w-0 cursor-pointer pe-2">
+            <span className="block text-xs font-bold text-[var(--text)]">{devModeLabel}</span>
+            <span className="mt-0.5 block text-[11px] text-[var(--muted)]">
+              {tr("settings_cloud_dev_desc", {
+                fr: "Affiche les champs d'URL et de clé anon Supabase pour les instances auto-hébergées.",
+                en: "Reveals raw Supabase URL and anon key inputs for self-hosted instances.",
+                ar: "يعرض حقول رابط Supabase والمفتاح العام للاستضافة الذاتية.",
+              })}
+            </span>
+          </label>
+          <button
+            id="cloud-dev-mode-switch"
+            data-testid="cloud-dev-switch"
+            type="button"
+            role="switch"
+            aria-checked={devCloudEnabled}
+            aria-label={devModeLabel}
+            onClick={handleToggleDevCloud}
+            className={cn(
+              "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
+              devCloudEnabled ? "bg-[var(--accent)]" : "bg-neutral-500"
+            )}
+          >
+            <span
+              className={cn(
+                "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out",
+                devCloudEnabled ? "ltr:translate-x-5 rtl:-translate-x-5" : "translate-x-0"
+              )}
+            />
+          </button>
+        </div>
+
+        {devCloudEnabled && !supabaseConfig.isConfigured && showSupabaseForm && (
           <form onSubmit={handleConnectSupabase} className="mt-4 space-y-3 border-t border-[var(--line)] pt-4" noValidate>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="min-w-0">

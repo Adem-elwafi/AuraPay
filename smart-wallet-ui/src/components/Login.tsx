@@ -1,11 +1,13 @@
-import { useState, type FormEvent, type ChangeEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, type FormEvent } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Lock, Mail, AlertCircle, Sparkles } from "lucide-react";
 import { getApiErrorMessage } from "../api/axiosConfig";
 import { useAuth } from "../context/AuthContext";
-import { useToast } from "../context/ToastContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useTr } from "./useTr";
+import { loginFormSchema, translateValidation, type LoginFormValues } from "../core/validation";
 import Button from "./ui/Button";
 import TextField from "./ui/TextField";
 
@@ -28,75 +30,47 @@ function isDesktopViewport(): boolean {
 export default function Login() {
   const navigate = useNavigate();
   const { login, enterDemoMode } = useAuth();
-  const { showToast } = useToast();
   const { t } = useLanguage();
   const tr = useTr();
 
-  const [form, setForm] = useState(() => ({
-    identifier: readRememberedUser(),
-    password: "",
-    remember: true,
-  }));
-  const [errors, setErrors] = useState<{ identifier?: string; password?: string }>({});
+  const {
+    register,
+    handleSubmit,
+    clearErrors,
+    formState: { errors },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginFormSchema),
+    defaultValues: { identifier: readRememberedUser(), password: "", remember: true },
+    // Errors appear on submit and disappear as soon as the field is edited
+    reValidateMode: "onSubmit",
+    shouldFocusError: false,
+  });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const update = (key: "identifier" | "password" | "remember") => (e: ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-    setForm((f) => ({ ...f, [key]: value }));
-    if (errors[key as "identifier" | "password"]) {
-      setErrors((er) => ({ ...er, [key]: undefined }));
-    }
-    if (serverError) setServerError(null);
-  };
+  const field = (name: keyof LoginFormValues) =>
+    register(name, {
+      onChange: () => {
+        clearErrors(name);
+        setServerError(null);
+      },
+    });
 
-  const validate = () => {
-    const next: { identifier?: string; password?: string } = {};
-    const id = form.identifier.trim();
-    if (!id) {
-      next.identifier = tr("auth_identifier_required", {
-        fr: "Saisissez votre nom d'utilisateur ou e-mail.",
-        en: "Enter your username or email.",
-        ar: "أدخل اسم المستخدم أو البريد الإلكتروني.",
-      });
-    }
-    if (!form.password) {
-      next.password = tr("auth_password_required", {
-        fr: "Saisissez votre mot de passe.",
-        en: "Enter your password.",
-        ar: "أدخل كلمة المرور.",
-      });
-    } else if (form.password.length < 4) {
-      next.password = tr("auth_password_min4", {
-        fr: "Le mot de passe doit comporter au moins 4 caractères.",
-        en: "Password must be at least 4 characters.",
-        ar: "يجب أن تتكون كلمة المرور من 4 أحرف على الأقل.",
-      });
-    }
-    setErrors(next);
-    return Object.keys(next).length === 0;
-  };
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setServerError(null);
-
-    if (!validate()) return;
-
+  const onValid = async ({ identifier, password, remember }: LoginFormValues) => {
     setLoading(true);
 
     try {
-      if (form.remember) {
-        localStorage.setItem(REMEMBER_KEY, form.identifier.trim());
+      if (remember) {
+        localStorage.setItem(REMEMBER_KEY, identifier);
       } else {
         localStorage.removeItem(REMEMBER_KEY);
         localStorage.removeItem(LEGACY_REMEMBER_KEY);
       }
 
       await login({
-        username: form.identifier.trim(),
-        password: form.password,
+        username: identifier,
+        password,
       });
 
       navigate("/dashboard");
@@ -115,6 +89,11 @@ export default function Login() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const submit = (e: FormEvent) => {
+    setServerError(null);
+    void handleSubmit(onValid)(e);
   };
 
   const handleDemo = async () => {
@@ -140,7 +119,7 @@ export default function Login() {
         </div>
       )}
 
-      <form noValidate onSubmit={handleSubmit} className="space-y-3.5">
+      <form noValidate onSubmit={submit} className="space-y-3.5">
         <TextField
           label={tr("auth_identifier_label", {
             fr: "Nom d'utilisateur ou e-mail",
@@ -156,9 +135,8 @@ export default function Login() {
           spellCheck={false}
           enterKeyHint="next"
           placeholder="ex: adem_dev ou adem@smartwallet.com"
-          value={form.identifier}
-          onChange={update("identifier")}
-          error={errors.identifier}
+          {...field("identifier")}
+          error={translateValidation(tr, errors.identifier?.message)}
           inputClassName="text-base sm:text-sm"
           autoFocus={isDesktopViewport()}
         />
@@ -170,9 +148,8 @@ export default function Login() {
           autoComplete="current-password"
           enterKeyHint="go"
           placeholder="••••••••"
-          value={form.password}
-          onChange={update("password")}
-          error={errors.password}
+          {...field("password")}
+          error={translateValidation(tr, errors.password?.message)}
           inputClassName="text-base sm:text-sm"
           trailing={
             <button
@@ -202,8 +179,7 @@ export default function Login() {
           <label className="flex cursor-pointer select-none items-center gap-2 max-md:py-2 text-xs text-[var(--muted)] transition hover:text-[var(--text)]">
             <input
               type="checkbox"
-              checked={form.remember}
-              onChange={update("remember")}
+              {...field("remember")}
               className="h-3.5 w-3.5 rounded border-[var(--line-strong)] accent-[var(--accent)] cursor-pointer"
             />
             {tr("auth_remember_me", {
@@ -212,26 +188,16 @@ export default function Login() {
               ar: "تذكرني",
             })}
           </label>
-          <button
-            type="button"
-            onClick={() =>
-              showToast({
-                type: "info",
-                message: tr("auth_forgot_support", {
-                  fr: "Veuillez contacter le support Vaultis pour réinitialiser vos accès.",
-                  en: "Please contact Vaultis support to reset your access credentials.",
-                  ar: "يرجى الاتصال بدعم فولتيس لإعادة تعيين بيانات الوصول الخاصة بك.",
-                }),
-              })
-            }
-            className="max-md:py-2 text-xs font-medium text-[var(--muted)] hover:text-[var(--accent-text)] transition cursor-pointer"
+          <Link
+            to="/forgot-password"
+            className="max-md:py-2 rounded-md text-xs font-medium text-[var(--muted)] hover:text-[var(--accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] transition"
           >
             {tr("auth_forgot_password", {
               fr: "Mot de passe oublié ?",
               en: "Forgot password?",
               ar: "نسيت كلمة المرور؟",
             })}
-          </button>
+          </Link>
         </div>
 
         <div className="flex justify-center pt-3">

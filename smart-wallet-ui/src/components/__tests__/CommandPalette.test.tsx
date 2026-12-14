@@ -1,3 +1,4 @@
+import { QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -5,11 +6,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TransactionResponse } from '../../api/types'
 import { LanguageProvider } from '../../context/LanguageContext'
 import { PreferencesProvider } from '../../context/PreferencesContext'
-import { getTransactionHistory } from '../../services/transaction.service'
+import { createQueryClient } from '../../core/query'
+import { useUiStore } from '../../core/store'
 import { ThemeProvider } from '../../theme/ThemeProvider'
 import CommandPalette from '../CommandPalette'
 
-vi.mock('../../services/transaction.service', () => ({ getTransactionHistory: vi.fn() }))
+const listAllMock = vi.fn()
+
+vi.mock('../../core/repository', () => ({
+  resolveSessionMode: () => 'demo',
+  getRepository: () => ({
+    transactions: {
+      listAll: listAllMock,
+    },
+  }),
+}))
 
 const base = { timestamp: '2026-06-12T12:00:00', senderAccountNumber: null, recipientAccountNumber: null }
 const history: TransactionResponse[] = [
@@ -19,15 +30,17 @@ const history: TransactionResponse[] = [
 
 const renderPalette = () =>
   render(
-    <MemoryRouter initialEntries={['/dashboard']}>
-      <ThemeProvider>
-        <LanguageProvider>
-          <PreferencesProvider>
-            <CommandPalette />
-          </PreferencesProvider>
-        </LanguageProvider>
-      </ThemeProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={createQueryClient()}>
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <ThemeProvider>
+          <LanguageProvider>
+            <PreferencesProvider>
+              <CommandPalette />
+            </PreferencesProvider>
+          </LanguageProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 
 /** Opens with Ctrl+K and waits for the mocked history to be listed. */
@@ -42,7 +55,8 @@ const openPalette = async () => {
 const option = (name: RegExp) => screen.queryByRole('option', { name })
 
 beforeEach(() => {
-  vi.mocked(getTransactionHistory).mockReset().mockResolvedValue(history)
+  useUiStore.getState().resetUiStore()
+  listAllMock.mockReset().mockResolvedValue(history)
 })
 
 describe('CommandPalette', () => {
@@ -61,11 +75,11 @@ describe('CommandPalette', () => {
     expect(await screen.findByRole('option', { name: /Facture STEG/ })).toBeInTheDocument()
   })
 
-  it('opens on the open-command-palette window event', async () => {
+  it('opens via useUiStore openCommandPalette()', async () => {
     renderPalette()
 
     act(() => {
-      window.dispatchEvent(new CustomEvent('open-command-palette'))
+      useUiStore.getState().openCommandPalette()
     })
 
     expect(screen.getByRole('dialog')).toBeInTheDocument()
@@ -88,17 +102,15 @@ describe('CommandPalette', () => {
     expect(option(/Facture STEG/)).not.toBeInTheDocument()
   })
 
-  it('dispatches open-quick-action and closes', async () => {
-    const listener = vi.fn()
-    window.addEventListener('open-quick-action', listener)
+  it('opens quick action in uiStore and closes', async () => {
     const user = await openPalette()
 
     await user.click(screen.getByRole('option', { name: /Nouvelle dépense/ }))
 
-    expect(listener).toHaveBeenCalledTimes(1)
-    expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({ mode: 'expense' })
+    expect(useUiStore.getState().quickActionOpen).toBe(true)
+    expect(useUiStore.getState().quickActionMode).toBe('expense')
+    expect(useUiStore.getState().commandPaletteOpen).toBe(false)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    window.removeEventListener('open-quick-action', listener)
   })
 
   it('toggles the theme from emerald to dark', async () => {
@@ -115,6 +127,7 @@ describe('CommandPalette', () => {
 
     await user.keyboard('{Escape}')
 
+    expect(useUiStore.getState().commandPaletteOpen).toBe(false)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

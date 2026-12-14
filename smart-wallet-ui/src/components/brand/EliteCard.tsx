@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Check, Copy, Eye, EyeOff, Lock, Nfc } from "lucide-react";
+import { Ban, Check, Copy, Eye, EyeOff, Lock, Nfc } from "lucide-react";
+import type { CardStatus } from "../../api/types";
 import { formatMoney } from "../../lib/format";
 import { cn } from "../../lib/cn";
 import { useLanguage } from "../../context/LanguageContext";
 import { usePreferences } from "../../context/PreferencesContext";
+import { useTr } from "../useTr";
 
 export interface EliteCardProps {
   balance: number;
@@ -13,6 +15,11 @@ export interface EliteCardProps {
   tier?: string;
   interactive?: boolean;
   className?: string;
+  maskedPan?: string;
+  status?: CardStatus;
+  cardLabel?: string;
+  currencyOverride?: string;
+  freezeOverride?: boolean;
 }
 
 const getDiscreetPlaceholder = (currency: string, isRtl: boolean): string => {
@@ -40,14 +47,25 @@ export default function EliteCard({
   tier = "Platinum Elite",
   interactive = false,
   className,
+  maskedPan,
+  status,
+  cardLabel,
+  currencyOverride,
+  freezeOverride,
 }: EliteCardProps) {
   const { t, isRtl } = useLanguage();
+  const tr = useTr();
   const { currency, discreetMode, toggleDiscreetMode, cardFrozen } = usePreferences();
   const [copied, setCopied] = useState(false);
 
+  const effectiveCurrency = currencyOverride?.trim() ? currencyOverride.trim().toUpperCase() : currency;
+  const isFrozen = freezeOverride ?? (status !== undefined ? status === "FROZEN" : cardFrozen);
+  const isCancelled = status === "CANCELLED";
+  const displayNumber = maskedPan?.trim() ? maskedPan : walletId;
+
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(walletId.replace(/\s/g, ""));
+      await navigator.clipboard.writeText(displayNumber.replace(/\s/g, ""));
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
@@ -60,7 +78,8 @@ export default function EliteCard({
       className={cn(
         "relative isolate min-h-[200px] sm:aspect-[1.586] w-full overflow-hidden rounded-2xl p-4 sm:p-6 md:p-7 select-none transition-all duration-300",
         "shadow-sm border border-white/15",
-        cardFrozen && "opacity-90 saturate-75",
+        (isFrozen || isCancelled) && "opacity-90 saturate-75",
+        isCancelled && "grayscale-[35%]",
         className
       )}
       style={{ background: "var(--card-grad)", color: "var(--card-ink)" }}
@@ -75,21 +94,38 @@ export default function EliteCard({
       <div className="flex h-full flex-col justify-between gap-3.5 sm:gap-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em] sm:tracking-[0.28em] opacity-75">{t("balance_label")}</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <p className="text-[10px] font-bold uppercase tracking-[0.24em] sm:tracking-[0.28em] opacity-75">
+                {t("balance_label")}
+              </p>
+              {cardLabel && (
+                <span className="max-w-[160px] truncate rounded-full bg-black/25 px-2 py-0.5 text-[10px] font-semibold tracking-wide ring-1 ring-white/20">
+                  {cardLabel}
+                </span>
+              )}
+            </div>
             <p
               className="tabular whitespace-nowrap mt-1 text-[clamp(1.25rem,5.8vw,2.25rem)] font-bold leading-tight tracking-tight"
               dir="ltr"
             >
-              {discreetMode ? getDiscreetPlaceholder(currency, isRtl) : formatMoney(balance, currency)}
+              {discreetMode
+                ? getDiscreetPlaceholder(effectiveCurrency, isRtl)
+                : formatMoney(balance, effectiveCurrency)}
             </p>
           </div>
           <div className="shrink-0 text-end">
             <p className="font-display text-lg italic leading-none sm:text-2xl">Vaultis</p>
             <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.18em] sm:tracking-[0.22em] opacity-70">{tier}</p>
-            {cardFrozen && (
-              <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-black/30 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-200 ring-1 ring-white/20">
+            {isFrozen && (
+              <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-black/35 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-200 ring-1 ring-white/20">
                 <Lock className="h-2.5 w-2.5" aria-hidden />
                 {t("card_frozen")}
+              </span>
+            )}
+            {!isFrozen && isCancelled && (
+              <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-rose-950/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-rose-200 ring-1 ring-rose-300/30">
+                <Ban className="h-2.5 w-2.5" aria-hidden />
+                {tr("card_cancelled", { fr: "Annulée", ar: "ملغاة", en: "Cancelled" })}
               </span>
             )}
           </div>
@@ -100,7 +136,7 @@ export default function EliteCard({
             className="tabular whitespace-nowrap truncate font-mono text-[13px] tracking-[0.12em] sm:text-base sm:tracking-[0.18em]"
             dir="ltr"
           >
-            {walletId}
+            {displayNumber}
           </p>
           {interactive && (
             <div className="flex shrink-0 items-center gap-1.5">

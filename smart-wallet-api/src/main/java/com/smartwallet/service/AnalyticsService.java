@@ -40,7 +40,7 @@ public class AnalyticsService {
 
     public DashboardStatsResponse getDashboardStats(String username) {
         Wallet wallet = getWalletForUsername(username);
-        List<Transaction> transactions = transactionRepository.findAllByWalletId(wallet.getId());
+        Long walletId = wallet.getId();
 
         YearMonth currentMonth = YearMonth.now();
         YearMonth previousMonth = currentMonth.minusMonths(1);
@@ -50,12 +50,12 @@ public class AnalyticsService {
         LocalDateTime previousStart = previousMonth.atDay(1).atStartOfDay();
         LocalDateTime previousEnd = currentStart;
 
-        BigDecimal currentRevenues = sumTransactions(transactions, wallet.getId(), currentStart, currentEnd, true);
-        BigDecimal currentExpenses = sumTransactions(transactions, wallet.getId(), currentStart, currentEnd, false);
+        BigDecimal currentRevenues = transactionRepository.sumIncomingBetween(walletId, currentStart, currentEnd);
+        BigDecimal currentExpenses = transactionRepository.sumOutgoingBetween(walletId, currentStart, currentEnd);
         BigDecimal currentSavings = currentRevenues.subtract(currentExpenses);
 
-        BigDecimal previousRevenues = sumTransactions(transactions, wallet.getId(), previousStart, previousEnd, true);
-        BigDecimal previousExpenses = sumTransactions(transactions, wallet.getId(), previousStart, previousEnd, false);
+        BigDecimal previousRevenues = transactionRepository.sumIncomingBetween(walletId, previousStart, previousEnd);
+        BigDecimal previousExpenses = transactionRepository.sumOutgoingBetween(walletId, previousStart, previousEnd);
         BigDecimal previousSavings = previousRevenues.subtract(previousExpenses);
 
         return new DashboardStatsResponse(
@@ -70,12 +70,13 @@ public class AnalyticsService {
 
     public List<ChartDataPoint> getChartData(String username) {
         Wallet wallet = getWalletForUsername(username);
-        List<Transaction> transactions = transactionRepository.findAllByWalletId(wallet.getId());
 
         LocalDate endDate = LocalDate.now();
         LocalDate startDate = endDate.minusDays(29);
         LocalDateTime startDateTime = startDate.atStartOfDay();
         LocalDateTime endDateTime = endDate.plusDays(1).atStartOfDay();
+        List<Transaction> transactions = transactionRepository
+                .findByWalletIdAndTimestampBetween(wallet.getId(), startDateTime, endDateTime);
 
         Map<LocalDate, BigDecimal> dailyNetChanges = new LinkedHashMap<>();
         LocalDate cursor = startDate;
@@ -86,12 +87,7 @@ public class AnalyticsService {
 
         BigDecimal netSinceStart = BigDecimal.ZERO;
         for (Transaction transaction : transactions) {
-            LocalDateTime timestamp = transaction.getTimestamp();
-            if (timestamp == null || timestamp.isBefore(startDateTime) || !timestamp.isBefore(endDateTime)) {
-                continue;
-            }
-
-            LocalDate transactionDate = timestamp.toLocalDate();
+            LocalDate transactionDate = transaction.getTimestamp().toLocalDate();
             BigDecimal signedAmount = signedAmount(transaction, wallet.getId());
             dailyNetChanges.computeIfPresent(transactionDate, (date, current) -> current.add(signedAmount));
             netSinceStart = netSinceStart.add(signedAmount);
@@ -117,24 +113,8 @@ public class AnalyticsService {
                 .orElseThrow(() -> new IllegalStateException("Wallet not found for this user"));
     }
 
-    private BigDecimal sumTransactions(List<Transaction> transactions, Long walletId, LocalDateTime start, LocalDateTime end, boolean revenues) {
-        BigDecimal total = BigDecimal.ZERO;
-
-        for (Transaction transaction : transactions) {
-            LocalDateTime timestamp = transaction.getTimestamp();
-            if (timestamp == null || timestamp.isBefore(start) || !timestamp.isBefore(end)) {
-                continue;
-            }
-
-            if (isIncoming(transaction, walletId) == revenues) {
-                total = total.add(safeAmount(transaction.getAmount()));
-            }
-        }
-
-        return total;
-    }
-
     /**
+     * Même règle que sumIncomingBetween / sumOutgoingBetween du repository.
      * Un virement n'est stocké qu'une fois (type DEBIT, côté expéditeur) : le sens doit donc
      * être déterminé par rapport au wallet consulté, et non par le seul type ou la catégorie.
      * - dépôt : sender == receiver == wallet, type CREDIT → entrée

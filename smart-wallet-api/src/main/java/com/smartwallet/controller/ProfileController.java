@@ -5,11 +5,14 @@ import com.smartwallet.dto.UpdatePasswordRequest;
 import com.smartwallet.dto.UpdateProfileRequest;
 import com.smartwallet.model.User;
 import com.smartwallet.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
+import com.smartwallet.service.AccountDeletionService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,13 +21,28 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/profile")
-@RequiredArgsConstructor
 public class ProfileController {
 
     private static final int MIN_PASSWORD_LENGTH = 8;
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AccountDeletionService accountDeletionService;
+
+    public ProfileController(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+        this(userRepository, passwordEncoder, null);
+    }
+
+    @Autowired
+    public ProfileController(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            @Nullable AccountDeletionService accountDeletionService
+    ) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.accountDeletionService = accountDeletionService;
+    }
 
     @GetMapping("/me")
     public ResponseEntity<ProfileResponse> getMyProfile(Authentication authentication) {
@@ -77,6 +95,17 @@ public class ProfileController {
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
         return ResponseEntity.ok().build();
+    }
+
+    @DeleteMapping
+    public ResponseEntity<Void> deleteMyAccount(Authentication authentication) {
+        if (accountDeletionService != null) {
+            accountDeletionService.deleteAccount(authentication.getName());
+        } else {
+            User user = getCurrentUser(authentication);
+            userRepository.delete(user);
+        }
+        return ResponseEntity.noContent().build();
     }
 
     private User getCurrentUser(Authentication authentication) {

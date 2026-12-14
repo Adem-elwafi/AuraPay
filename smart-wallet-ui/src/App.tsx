@@ -1,8 +1,10 @@
+import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { lazy, Suspense, useEffect, type JSX } from 'react'
 import Layout from './components/Layout'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import { queryClient } from './core/query'
 import { ThemeProvider } from './theme/ThemeProvider'
 import { LanguageProvider } from './context/LanguageContext'
 import { PreferencesProvider } from './context/PreferencesContext'
@@ -11,14 +13,19 @@ import { ToastProvider } from './context/ToastContext'
 const HomePage = lazy(() => import('./pages/HomePage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const RegisterPage = lazy(() => import('./pages/RegisterPage'))
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'))
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'))
 const Dashboard = lazy(() => import('./pages/DashBoard'))
 const TransactionsPage = lazy(() => import('./pages/TransactionsPage'))
 const TransfersPage = lazy(() => import('./pages/TransfersPage'))
 const CardsPage = lazy(() => import('./pages/CardsPage'))
 const BudgetsPage = lazy(() => import('./pages/BudgetsPage'))
+const GoalsPage = lazy(() => import('./pages/GoalsPage'))
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'))
+const TermsPage = lazy(() => import('./pages/TermsPage'))
 
 /** Branded placeholder shown while a page chunk or the initial session is loading. */
 function PageSkeleton() {
@@ -96,69 +103,76 @@ function ScrollToTop() {
 
 function App() {
   return (
-    <ThemeProvider defaultTheme="emerald">
-      <LanguageProvider>
-        <PreferencesProvider>
-          <ToastProvider>
-            <BrowserRouter>
-              <ScrollToTop />
-              <AuthProvider>
-                <Suspense fallback={<PageSkeleton />}>
-                  <Routes>
-                    <Route path="/" element={<HomePage />} />
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider defaultTheme="emerald">
+        <LanguageProvider>
+          <PreferencesProvider>
+            <ToastProvider>
+              <BrowserRouter>
+                <ScrollToTop />
+                <AuthProvider>
+                  <Suspense fallback={<PageSkeleton />}>
+                    <Routes>
+                      <Route path="/" element={<HomePage />} />
+                      <Route path="/privacy" element={<PrivacyPolicyPage />} />
+                      <Route path="/terms" element={<TermsPage />} />
 
-                    {/* Auth Pages - No Layout */}
-                    <Route
-                      path="/login"
-                      element={
-                        <RedirectIfAuthenticated>
-                          <LoginPage />
-                        </RedirectIfAuthenticated>
-                      }
-                    />
-                    <Route
-                      path="/register"
-                      element={
-                        <RedirectIfAuthenticated>
-                          <RegisterPage />
-                        </RedirectIfAuthenticated>
-                      }
-                    />
+                      {/* Auth Pages - No Layout */}
+                      <Route
+                        path="/login"
+                        element={
+                          <RedirectIfAuthenticated>
+                            <LoginPage />
+                          </RedirectIfAuthenticated>
+                        }
+                      />
+                      <Route
+                        path="/register"
+                        element={
+                          <RedirectIfAuthenticated>
+                            <RegisterPage />
+                          </RedirectIfAuthenticated>
+                        }
+                      />
+                      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                      <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-                    {/* Protected Routes - one shared Layout that stays mounted across pages */}
-                    <Route
-                      element={
-                        <RequireAuth>
-                          <Layout>
-                            <ProtectedPage />
-                          </Layout>
-                        </RequireAuth>
-                      }
-                    >
-                      <Route path="/dashboard" element={<Dashboard />} />
-                      <Route path="/transactions" element={<TransactionsPage />} />
-                      <Route path="/transfers" element={<TransfersPage />} />
-                      <Route path="/cards" element={<CardsPage />} />
-                      <Route path="/budgets" element={<BudgetsPage />} />
-                      <Route path="/analytics" element={<AnalyticsPage />} />
-                      <Route path="/profile" element={<ProfilePage />} />
-                      <Route path="/settings" element={<SettingsPage />} />
-                    </Route>
+                      {/* Protected Routes - one shared Layout that stays mounted across pages */}
+                      <Route
+                        element={
+                          <RequireAuth>
+                            <Layout>
+                              <ProtectedPage />
+                            </Layout>
+                          </RequireAuth>
+                        }
+                      >
+                        <Route path="/dashboard" element={<Dashboard />} />
+                        <Route path="/transactions" element={<TransactionsPage />} />
+                        <Route path="/transfers" element={<TransfersPage />} />
+                        <Route path="/cards" element={<CardsPage />} />
+                        <Route path="/budgets" element={<BudgetsPage />} />
+                        <Route path="/goals" element={<GoalsPage />} />
+                        <Route path="/analytics" element={<AnalyticsPage />} />
+                        <Route path="/profile" element={<ProfilePage />} />
+                        <Route path="/settings" element={<SettingsPage />} />
+                      </Route>
 
-                    <Route path="/dashboard/cartes" element={<LegacyRedirect to="/cards" />} />
-                    <Route path="/dashboard/transactions" element={<LegacyRedirect to="/transactions" />} />
-                    <Route path="/dashboard/profil" element={<LegacyRedirect to="/profile" />} />
+                      <Route path="/dashboard/cartes" element={<LegacyRedirect to="/cards" />} />
+                      <Route path="/dashboard/transactions" element={<LegacyRedirect to="/transactions" />} />
+                      <Route path="/dashboard/profil" element={<LegacyRedirect to="/profile" />} />
 
-                    {/* Catch all - redirect to home */}
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                  </Routes>
-                </Suspense>
-              </AuthProvider>
-            </BrowserRouter>
-          </ToastProvider>
-        </PreferencesProvider>
-      </LanguageProvider>
-    </ThemeProvider>
+                      {/* Catch all - redirect to home */}
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                  </Suspense>
+                </AuthProvider>
+              </BrowserRouter>
+            </ToastProvider>
+          </PreferencesProvider>
+        </LanguageProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
   )
 }
 

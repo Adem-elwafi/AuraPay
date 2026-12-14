@@ -1,5 +1,5 @@
 import { useState, useRef, type CSSProperties, type MouseEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
@@ -901,11 +901,19 @@ function Footer({ hasToken }: { hasToken: boolean }) {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-[#e4e7e4] pt-6 text-xs text-zinc-600 sm:mt-12 sm:flex-row sm:pt-8">
+        <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-[#e4e7e4] pt-6 text-xs text-zinc-700 sm:mt-12 sm:flex-row sm:pt-8">
           <p>© {new Date().getFullYear()} Vaultis SmartWallet</p>
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <Link to="/privacy" className="text-zinc-700 hover:underline">
+              {tr('home_footer_privacy', { fr: 'Confidentialité', en: 'Privacy', ar: 'الخصوصية' })}
+            </Link>
+            <Link to="/terms" className="text-zinc-700 hover:underline">
+              {tr('home_footer_terms', { fr: 'Conditions', en: 'Terms', ar: 'الشروط' })}
+            </Link>
+          </div>
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-            <span className="text-zinc-600 font-medium" dir="ltr">Offline-First</span>
+            <span className="text-zinc-700 font-medium" dir="ltr">Offline-First</span>
           </div>
         </div>
       </div>

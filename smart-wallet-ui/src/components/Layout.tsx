@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import Navbar from "./Navbar";
 import Sidebar from "./layout/Sidebar";
@@ -9,6 +9,7 @@ import CommandPalette from "./CommandPalette";
 import SyncCenterDrawer from "./SyncCenterDrawer";
 import { useTr } from "./useTr";
 import { ErrorBoundary } from "./ui";
+import { useUiStore } from "../core/store";
 
 export interface LayoutProps {
   children: ReactNode;
@@ -18,20 +19,16 @@ export default function Layout({ children }: LayoutProps) {
   const tr = useTr();
   const { pathname } = useLocation();
   // md+: the sidebar is an icon rail by default and expands as an overlay above the content.
-  const [sidebarExpanded, setSidebarExpanded] = useState(false);
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const sidebarExpanded = useUiStore((s) => s.sidebarExpanded);
+  const toggleSidebarExpanded = useUiStore((s) => s.toggleSidebarExpanded);
+  const setSidebarExpanded = useUiStore((s) => s.setSidebarExpanded);
+  const mobileSidebarOpen = useUiStore((s) => s.mobileSidebarOpen);
+  const setMobileSidebarOpen = useUiStore((s) => s.setMobileSidebarOpen);
+  const syncDrawerOpen = useUiStore((s) => s.syncDrawerOpen);
+  const closeSyncDrawer = useUiStore((s) => s.closeSyncDrawer);
 
-  const toggleSidebar = useCallback(() => setSidebarExpanded((prev) => !prev), []);
-  const collapseSidebar = useCallback(() => setSidebarExpanded(false), []);
-  const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
-
-  const [syncOpen, setSyncOpen] = useState(false);
-  const closeSync = useCallback(() => setSyncOpen(false), []);
-  useEffect(() => {
-    const openSync = () => setSyncOpen(true);
-    window.addEventListener("open-sync-center", openSync);
-    return () => window.removeEventListener("open-sync-center", openSync);
-  }, []);
+  const collapseSidebar = useCallback(() => setSidebarExpanded(false), [setSidebarExpanded]);
+  const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), [setMobileSidebarOpen]);
 
   return (
     <div className="relative min-h-screen bg-[var(--bg)] text-[var(--text)] selection:bg-[var(--accent-20)] selection:text-[var(--text)]">
@@ -53,7 +50,7 @@ export default function Layout({ children }: LayoutProps) {
       {/* Floating sidebar island below the top bar (md+) and mobile drawer */}
       <Sidebar
         collapsed={!sidebarExpanded}
-        onToggle={toggleSidebar}
+        onToggle={toggleSidebarExpanded}
         onCollapse={collapseSidebar}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={closeMobileSidebar}
@@ -78,7 +75,7 @@ export default function Layout({ children }: LayoutProps) {
       <PwaInstallPrompt />
 
       {/* Overlays (the palette comes last so it stacks above the drawer) */}
-      <SyncCenterDrawer isOpen={syncOpen} onClose={closeSync} />
+      <SyncCenterDrawer isOpen={syncDrawerOpen} onClose={closeSyncDrawer} />
       <CommandPalette />
     </div>
   );

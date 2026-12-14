@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { invalidateLedgerQueries } from '../core/query';
 import { db, getCurrentOwnerId, type LocalTransaction, type SyncQueueItem } from '../lib/db';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 
@@ -231,6 +232,7 @@ class SyncEngine {
     this.isSyncing = true;
     this.notify();
 
+    let syncedCount = 0;
     try {
       const ownerId = getCurrentOwnerId();
       const allQueue = await db.sync_queue.orderBy('id').toArray();
@@ -251,6 +253,7 @@ class SyncEngine {
           if (item.id !== undefined) {
             await db.sync_queue.delete(item.id);
           }
+          syncedCount += 1;
           this.lastError = null;
         } catch (itemError: unknown) {
           console.warn('[SyncEngine] Failed sync item:', item.id, itemError);
@@ -282,6 +285,9 @@ class SyncEngine {
       this.isSyncing = false;
       await this.refreshPendingCount();
       this.notify();
+      if (syncedCount > 0) {
+        void invalidateLedgerQueries();
+      }
     }
   }
 

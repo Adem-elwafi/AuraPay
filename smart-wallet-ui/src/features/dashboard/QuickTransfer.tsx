@@ -1,4 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { QueryClientContext, QueryClientProvider } from "@tanstack/react-query";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
   ArrowLeftRight,
@@ -11,6 +14,7 @@ import {
   ReceiptText,
   Send,
   Snowflake,
+  Sparkles,
 } from "lucide-react";
 import axios from "axios";
 import { getApiErrorMessage } from "../../api/axiosConfig";
@@ -19,13 +23,23 @@ import Button from "../../components/ui/Button";
 import TextField from "../../components/ui/TextField";
 import { Avatar, Segmented, type SegmentOption } from "../../components/ui/primitives";
 import { formatMoney } from "../../lib/format";
-import { getCurrencyDecimals, hasValidPrecision, parseLocalizedAmount } from "../../lib/money";
+import { getCurrencyDecimals, parseLocalizedAmount } from "../../lib/money";
+import { matchCategorizationRule } from "../../lib/categorizationRules";
+import { createQuickTransferSchema, translateValidation, type QuickTransferValues } from "../../core/validation";
 import { useTr } from "../../components/useTr";
 import { cn } from "../../lib/cn";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 import { DEFAULT_CATEGORIES, usePreferences } from "../../context/PreferencesContext";
-import { createDeposit, createExpense, initiateTransfer } from "../../services/transaction.service";
+import { ToastProvider, useToast, type ToastContextValue } from "../../context/ToastContext";
+import { resolveCategoryLabel } from "../../core/categories";
+import {
+  queryClient,
+  useCategorizationRulesQuery,
+  useCreateDepositMutation,
+  useCreateExpenseMutation,
+  useInitiateTransferMutation,
+} from "../../core/query";
 import { syncEngine } from "../../services/syncEngine";
 import type { TransactionCategory, TransactionResponse } from "../../api/types";
 
@@ -40,28 +54,47 @@ export interface QuickTransferProps {
   contacts?: Contact[];
   onTransferSuccess?: (tx?: TransactionResponse) => void;
   initialMode?: "p2p" | "expense" | "deposit";
+  onModeChange?: (mode: "p2p" | "expense" | "deposit") => void;
   standalone?: boolean;
 }
 
 type Mode = "p2p" | "expense" | "deposit";
 
 const PRESETS = [5, 10, 20, 50];
+export const HIGH_VALUE_STEP_UP_THRESHOLD = 500;
+
+function useOptionalToast(): ToastContextValue | null {
+  try {
+    return useToast();
+  } catch {
+    return null;
+  }
+}
 
 /** YYYY-MM-DD in the user's own time zone */
 const toLocalDay = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-export default function QuickTransfer({
+function QuickTransferContent({
   balance: propBalance,
   contacts = [],
   onTransferSuccess,
   initialMode = "p2p",
+  onModeChange,
   standalone = false,
 }: QuickTransferProps) {
   const { wallet, refreshUserData } = useAuth();
   const { t, language, isRtl } = useLanguage();
   const tr = useTr();
+  const { confirm } = useToast();
   const { discreetMode, currency, categories, cardFrozen, toggleCardFrozen } = usePreferences();
+  const createExpenseMutation = useCreateExpenseMutation();
+  const createDepositMutation = useCreateDepositMutation();
+  const initiateTransferMutation = useInitiateTransferMutation();
+  const rulesQuery = useCategorizationRulesQuery();
+  const rules = useMemo(() => (Array.isArray(rulesQuery.data) ? rulesQuery.data : []), [rulesQuery.data]);
+  const manualCategoryRef = useRef(false);
+  const [isManualCategory, setIsManualCategory] = useState(false);
   const money = (value: number) => (discreetMode ? "••••" : formatMoney(value, currency));
   const currentBalance = propBalance !== undefined ? propBalance : wallet?.balance ?? 0;
   const symbol = currency === "TND" ? (isRtl ? "د.ت" : "DT") : currency === "EUR" ? "€" : "$";
@@ -74,11 +107,6 @@ export default function QuickTransfer({
   ];
 
   const [mode, setMode] = useState<Mode>(initialMode);
-  const [recipient, setRecipient] = useState("");
-  const [amount, setAmount] = useState("");
-  const [description, setDescription] = useState("");
-  const [category, setCategory] = useState<string>("ALIMENTATION");
-  const [selectedDate, setSelectedDate] = useState(() => toLocalDay(new Date()));
   const [status, setStatus] = useState<"idle" | "sending" | "done" | "queued" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -89,38 +117,112 @@ export default function QuickTransfer({
     setMode(initialMode);
     setStatus("idle");
     setErrorMessage("");
+    setIsManualCategory(false);
   }
 
-  const selectable = categories.filter((c) => c.enabled && c.id !== "REVENUS");
-  const enabledCategories = selectable.length > 0 ? selectable : DEFAULT_CATEGORIES;
+  useEffect(() => {
+    manualCategoryRef.current = false;
+  }, [initialMode]);
+
+  const enabledCategories = useMemo(() => {
+    const selectable = categories.filter((c) => c.enabled && c.id !== "REVENUS");
+    return selectable.length > 0 ? selectable : DEFAULT_CATEGORIES;
+  }, [categories]);
+
+  const schema = createQuickTransferSchema({ mode, currency, availableBalance: currentBalance, cardFrozen });
+  const { control, register, handleSubmit, setValue, getValues } = useForm<QuickTransferValues>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      recipient: "",
+      amount: "",
+      description: "",
+      category: "ALIMENTATION",
+      selectedDate: toLocalDay(new Date()),
+    },
+  });
+  const [recipient, amount, description, category, selectedDate] = useWatch({
+    control,
+    name: ["recipient", "amount", "description", "category", "selectedDate"],
+  });
+
   const activeCategory = (
     enabledCategories.some((c) => c.id === category) ? category : enabledCategories[0]?.id ?? "AUTRE"
   ) as TransactionCategory;
 
+  useEffect(() => {
+    if (mode !== "expense" || manualCategoryRef.current) return;
+    const matched = matchCategorizationRule(description, rules);
+    if (matched && enabledCategories.some((c) => c.id === matched) && getValues("category") !== matched) {
+      setValue("category", matched);
+    }
+  }, [mode, description, rules, enabledCategories, getValues, setValue]);
+
+  const autoMatchedCategory = useMemo(() => {
+    if (mode !== "expense" || isManualCategory) return null;
+    const matched = matchCategorizationRule(description, rules);
+    if (matched && enabledCategories.some((c) => c.id === matched) && activeCategory === matched) {
+      return matched;
+    }
+    return null;
+  }, [mode, isManualCategory, description, rules, enabledCategories, activeCategory]);
+
+  // The schema drives both the live hints and the submit button
+  const validation = schema.safeParse({ recipient, amount, description, category, selectedDate });
+  const issueCodes: string[] = validation.success ? [] : validation.error.issues.map((issue) => issue.message);
+
   const value = parseLocalizedAmount(amount);
   const remaining = mode === "deposit" ? currentBalance + value : currentBalance - value;
   // Every debit (transfer or expense) must be covered by the available balance
-  const overBalance = (mode === "p2p" || mode === "expense") && value > currentBalance;
+  const overBalance = issueCodes.includes("amountExceedsBalance");
   const needsRecipient = mode === "p2p";
   const isFrozen = cardFrozen && mode === "expense";
-  const invalidAmount = amount.trim() !== "" && !hasValidPrecision(value, currency);
-  const shortRecipient = needsRecipient && recipient.trim().length > 0 && recipient.trim().length < 4;
-  const canSubmit =
-    !isFrozen &&
-    hasValidPrecision(value, currency) &&
-    !overBalance &&
-    (!needsRecipient || recipient.trim().length >= 4) &&
-    status !== "sending";
+  const invalidAmount = issueCodes.includes("amountInvalid");
+  const shortRecipient = recipient.trim().length > 0 && issueCodes.includes("recipientShort");
+  const canSubmit = validation.success && status !== "sending";
+
+  const resetError = () => {
+    if (status === "error") setStatus("idle");
+  };
 
   const handleModeChange = (nextMode: Mode) => {
+    manualCategoryRef.current = false;
+    setIsManualCategory(false);
     setMode(nextMode);
     setStatus("idle");
     setErrorMessage("");
+    onModeChange?.(nextMode);
   };
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!canSubmit) return;
+  const send = async (data: QuickTransferValues) => {
+    const value = parseLocalizedAmount(data.amount);
+
+    if (mode === "p2p" && value >= HIGH_VALUE_STEP_UP_THRESHOLD) {
+      const formattedAmount = formatMoney(value, currency);
+      const recipientAccount = data.recipient.trim();
+      const confirmed = await confirm({
+        title: tr("qt_step_up_title", {
+          fr: "Confirmer ce virement important ?",
+          ar: "تأكيد هذا التحويل المرتفع القيمة؟",
+          en: "Confirm high-value transfer?",
+        }),
+        message: tr("qt_step_up_message", {
+          fr: `Vous êtes sur le point d'envoyer ${formattedAmount} vers le compte ${recipientAccount}. Confirmez-vous cette opération ?`,
+          ar: `أنت على وشك إرسال ${formattedAmount} إلى الحساب ${recipientAccount}. هل تؤكد هذه العملية؟`,
+          en: `You are about to send ${formattedAmount} to account ${recipientAccount}. Do you confirm this transfer?`,
+        }),
+        confirmLabel: tr("qt_step_up_confirm", {
+          fr: "Confirmer le virement",
+          ar: "تأكيد التحويل",
+          en: "Confirm transfer",
+        }),
+        cancelLabel: tr("qt_step_up_cancel", {
+          fr: "Annuler",
+          ar: "إلغاء",
+          en: "Cancel",
+        }),
+      });
+      if (!confirmed) return;
+    }
 
     setStatus("sending");
     setErrorMessage("");
@@ -128,28 +230,28 @@ export default function QuickTransfer({
     try {
       const now = new Date();
       const timePart = now.toTimeString().split(" ")[0];
-      const parsed = new Date(`${selectedDate}T${timePart}`);
+      const parsed = new Date(`${data.selectedDate}T${timePart}`);
       const customTimestamp = isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
 
       let tx: TransactionResponse;
       if (mode === "p2p") {
-        tx = await initiateTransfer({
-          recipientAccountNumber: recipient.trim(),
+        tx = await initiateTransferMutation.mutateAsync({
+          recipientAccountNumber: data.recipient,
           amount: value,
-          description: description.trim() || tr("qt_default_p2p", { fr: "Virement P2P instantané", ar: "تحويل فوري", en: "Instant P2P transfer" }),
+          description: data.description || tr("qt_default_p2p", { fr: "Virement P2P instantané", ar: "تحويل فوري", en: "Instant P2P transfer" }),
           timestamp: customTimestamp,
         });
       } else if (mode === "expense") {
-        tx = await createExpense({
+        tx = await createExpenseMutation.mutateAsync({
           amount: value,
           category: activeCategory,
-          description: description.trim() || tr("qt_default_expense", { fr: "Dépense personnelle", ar: "مصروف شخصي", en: "Personal expense" }),
+          description: data.description || tr("qt_default_expense", { fr: "Dépense personnelle", ar: "مصروف شخصي", en: "Personal expense" }),
           timestamp: customTimestamp,
         });
       } else {
-        tx = await createDeposit({
+        tx = await createDepositMutation.mutateAsync({
           amount: value,
-          description: description.trim() || tr("qt_default_deposit", { fr: "Dépôt d'argent (Top-up)", ar: "إيداع أموال", en: "Money deposit (top-up)" }),
+          description: data.description || tr("qt_default_deposit", { fr: "Dépôt d'argent (Top-up)", ar: "إيداع أموال", en: "Money deposit (top-up)" }),
           timestamp: customTimestamp,
         });
       }
@@ -159,10 +261,12 @@ export default function QuickTransfer({
       await refreshUserData().catch(() => undefined);
 
       setTimeout(() => {
+        manualCategoryRef.current = false;
+        setIsManualCategory(false);
         setStatus("idle");
-        setAmount("");
-        setRecipient("");
-        setDescription("");
+        setValue("amount", "");
+        setValue("recipient", "");
+        setValue("description", "");
       }, 2400);
     } catch (err: unknown) {
       // Only a genuine network outage (no HTTP response) may fall back to the offline queue.
@@ -192,7 +296,7 @@ export default function QuickTransfer({
           type: mode === "deposit" ? "CREDIT" : "DEBIT",
           category: mode === "expense" ? activeCategory : "REVENUS",
           description:
-            description.trim() ||
+            data.description ||
             (mode === "deposit"
               ? tr("qt_default_deposit_offline", { fr: "Dépôt d'argent (Hors-ligne)", ar: "إيداع أموال (دون اتصال)", en: "Money deposit (offline)" })
               : tr("qt_default_expense_offline", { fr: "Dépense personnelle (Hors-ligne)", ar: "مصروف شخصي (دون اتصال)", en: "Personal expense (offline)" })),
@@ -211,13 +315,16 @@ export default function QuickTransfer({
           recipientAccountNumber: mode === "deposit" ? wallet?.accountNumber ?? null : null,
         };
 
+        await syncEngine.refreshPendingCount();
         setStatus("queued");
         onTransferSuccess?.(fallbackResponse);
 
         setTimeout(() => {
+          manualCategoryRef.current = false;
+          setIsManualCategory(false);
           setStatus("idle");
-          setAmount("");
-          setDescription("");
+          setValue("amount", "");
+          setValue("description", "");
         }, 2400);
       } catch (offlineErr) {
         console.error("Local storage error:", offlineErr);
@@ -231,6 +338,12 @@ export default function QuickTransfer({
         );
       }
     }
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!canSubmit) return;
+    void handleSubmit(send)(e);
   };
 
   const body = (
@@ -283,7 +396,7 @@ export default function QuickTransfer({
                       <button
                         type="button"
                         key={c.id}
-                        onClick={() => setRecipient(c.walletId)}
+                        onClick={() => setValue("recipient", c.walletId)}
                         title={`${c.name} (${c.walletId})`}
                         aria-label={`${tr("qt_choose", { fr: "Choisir", ar: "اختيار", en: "Choose" })} ${c.name}`}
                         aria-pressed={active}
@@ -307,19 +420,12 @@ export default function QuickTransfer({
               icon={AtSign}
               placeholder={t('recipient_placeholder')}
               aria-label={tr("qt_recipient_label", { fr: "Identifiant destinataire", ar: "معرّف المستلم", en: "Recipient identifier" })}
-              value={recipient}
-              onChange={(e) => {
-                setRecipient(e.target.value);
-                if (status === "error") setStatus("idle");
-              }}
+              {...register("recipient", { onChange: resetError })}
+              aria-invalid={shortRecipient}
             />
             {shortRecipient && (
               <p className="text-[12px] text-[var(--negative)]" aria-live="polite">
-                {tr("qt_recipient_short", {
-                  fr: "L'identifiant du destinataire doit contenir au moins 4 caractères.",
-                  ar: "يجب أن يحتوي معرّف المستلم على 4 أحرف على الأقل.",
-                  en: "The recipient identifier needs at least 4 characters.",
-                })}
+                {translateValidation(tr, "recipientShort")}
               </p>
             )}
           </>
@@ -327,13 +433,29 @@ export default function QuickTransfer({
 
         {mode === "expense" && (
           <div>
-            <label htmlFor="qt-category" className="eyebrow mb-1.5 block !text-[10px] text-[var(--muted)]">
-              {t('expense_category')}
-            </label>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label htmlFor="qt-category" className="eyebrow block !text-[10px] text-[var(--muted)]">
+                {t('expense_category')}
+              </label>
+              {autoMatchedCategory && (
+                <span
+                  data-testid="qt-auto-category-pill"
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-25)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-text)]"
+                >
+                  <Sparkles className="h-3 w-3" aria-hidden />
+                  {tr("qt_auto_prefix", { fr: "Auto", ar: "تلقائي", en: "Auto" })}:{" "}
+                  {resolveCategoryLabel(autoMatchedCategory, categories, t, language)}
+                </span>
+              )}
+            </div>
             <select
               id="qt-category"
               value={activeCategory}
-              onChange={(e) => setCategory(e.target.value)}
+              onChange={(e) => {
+                manualCategoryRef.current = true;
+                setIsManualCategory(true);
+                setValue("category", e.target.value);
+              }}
               className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-4 py-2.5 text-sm text-[var(--text)] outline-none transition focus:border-[var(--accent)] cursor-pointer"
             >
               {enabledCategories.map((c) => (
@@ -358,17 +480,24 @@ export default function QuickTransfer({
             {t('amount_label')}
           </label>
           <div className="flex items-baseline justify-center gap-2">
-            <input
-              id="qt-amount"
-              inputMode="decimal"
-              placeholder={amountPlaceholder}
-              value={amount}
-              onChange={(e) => {
-                setAmount(e.target.value.replace(/[^\d٠-٩۰-۹٫٬.,\s]/g, ""));
-                if (status === "error") setStatus("idle");
-              }}
-              style={{ width: `${Math.max(4, amount.length || 4) + 0.5}ch` }}
-              className="tabular max-w-full min-w-0 bg-transparent text-center text-4xl sm:text-5xl font-semibold tracking-tight text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
+            <Controller
+              control={control}
+              name="amount"
+              render={({ field }) => (
+                <input
+                  {...field}
+                  id="qt-amount"
+                  inputMode="decimal"
+                  placeholder={amountPlaceholder}
+                  aria-invalid={overBalance || invalidAmount}
+                  onChange={(e) => {
+                    field.onChange(e.target.value.replace(/[^\d٠-٩۰-۹٫٬.,\s]/g, ""));
+                    resetError();
+                  }}
+                  style={{ width: `${Math.max(4, field.value.length || 4) + 0.5}ch` }}
+                  className="tabular max-w-full min-w-0 bg-transparent text-center text-4xl sm:text-5xl font-semibold tracking-tight text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
+                />
+              )}
             />
             <span className="text-2xl font-semibold text-[var(--muted)]">{symbol}</span>
           </div>
@@ -379,8 +508,8 @@ export default function QuickTransfer({
                 type="button"
                 key={p}
                 onClick={() => {
-                  setAmount(String(p));
-                  if (status === "error") setStatus("idle");
+                  setValue("amount", String(p));
+                  resetError();
                 }}
                 className="tabular min-h-[40px] rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)] active:scale-95 cursor-pointer"
               >
@@ -392,7 +521,7 @@ export default function QuickTransfer({
 
         {invalidAmount && (
           <p className="text-[12px] text-[var(--negative)]" role="alert">
-            {t("invalid_amount_error")}
+            {translateValidation(tr, "amountInvalid")}
           </p>
         )}
 
@@ -405,20 +534,33 @@ export default function QuickTransfer({
           <input
             id="qt-date"
             type="date"
-            value={selectedDate}
             max={toLocalDay(new Date())}
-            onChange={(e) => setSelectedDate(e.target.value)}
+            {...register("selectedDate")}
             className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-4 py-2.5 text-sm text-[var(--text)] outline-none transition focus:border-[var(--accent)] focus:bg-[var(--surface)] cursor-pointer"
           />
         </div>
 
         {/* Optional Description */}
-        <TextField
-          icon={FileText}
-          placeholder={t('description_placeholder')}
-          aria-label={t("description_placeholder")}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
+        <Controller
+          control={control}
+          name="description"
+          render={({ field }) => (
+            <TextField
+              icon={FileText}
+              placeholder={t('description_placeholder')}
+              aria-label={t("description_placeholder")}
+              value={field.value}
+              onBlur={field.onBlur}
+              name={field.name}
+              onChange={(e) => {
+                field.onChange(e);
+                if (!e.target.value.trim()) {
+                  manualCategoryRef.current = false;
+                  setIsManualCategory(false);
+                }
+              }}
+            />
+          )}
         />
 
         <p
@@ -493,6 +635,20 @@ export default function QuickTransfer({
       {body}
     </Card>
   );
+}
+
+export default function QuickTransfer(props: QuickTransferProps) {
+  const existingClient = useContext(QueryClientContext);
+  const existingToast = useOptionalToast();
+
+  let content = <QuickTransferContent {...props} />;
+  if (!existingToast) {
+    content = <ToastProvider>{content}</ToastProvider>;
+  }
+  if (!existingClient) {
+    content = <QueryClientProvider client={queryClient}>{content}</QueryClientProvider>;
+  }
+  return content;
 }
 
 export { QuickTransfer };
