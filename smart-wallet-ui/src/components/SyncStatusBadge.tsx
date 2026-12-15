@@ -33,16 +33,16 @@ export default function SyncStatusBadge({ className, compact = false, interactiv
   }[status];
 
   const tone = {
-    syncing: "border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400",
-    failed: "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400",
-    waiting: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-    synced: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+    syncing: "border-[var(--info-soft)] bg-[var(--info-soft)] text-[var(--info)]",
+    failed: "border-[var(--negative-soft)] bg-[var(--negative-soft)] text-[var(--negative)]",
+    waiting: "border-[var(--warning-soft)] bg-[var(--warning-soft)] text-[var(--warning)]",
+    synced: "border-[var(--positive-soft)] bg-[var(--positive-soft)] text-[var(--positive)]",
   }[status];
 
   const Icon = { syncing: RefreshCw, failed: AlertTriangle, waiting: CloudOff, synced: Cloud }[status];
 
   const classes = cn(
-    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold shadow-xs transition",
+    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold shadow-none transition",
     tone,
     interactive && "cursor-pointer",
     className

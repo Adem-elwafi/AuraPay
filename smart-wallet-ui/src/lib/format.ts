@@ -4,6 +4,15 @@ export interface FormatMoneyOptions {
   locale?: string;
 }
 
+export interface FormatMoneyParts {
+  sign: string;
+  integer: string;
+  decimal: string;
+  decimalSeparator: string;
+  currency: string;
+  currencyBefore: boolean;
+}
+
 const getSavedLanguageCode = (): 'fr' | 'ar' | 'en' => {
   if (typeof window !== 'undefined') {
     const lang = localStorage.getItem('smartwallet_lang');
@@ -33,6 +42,65 @@ const getActiveCurrency = (currency?: string): string => {
  * Handles Tunisian Dinar (TND) with mandatory 3 decimals (e.g. 15,450 DT or 0,800 DT).
  * Uses "د.ت" in Arabic locale and "DT" in French/English.
  */
+export function formatMoneyParts(
+  value: number,
+  currency?: string,
+  locale?: string,
+  options: { signed?: boolean } = {}
+): FormatMoneyParts {
+  const safeValue = Number.isFinite(value) ? value : 0;
+  const resolvedCurrency = getActiveCurrency(currency);
+  const currentLocale = locale || getSavedLanguage();
+  const abs = Math.abs(safeValue);
+  const isNegative = safeValue < 0;
+  const sign = options.signed ? (safeValue >= 0 ? '+' : '-') : isNegative ? '-' : '';
+
+  if (resolvedCurrency === 'TND') {
+    const parts = abs.toFixed(3).split('.');
+    const integer = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    const decimal = parts[1];
+    const isArabic = currentLocale.startsWith('ar');
+    const decimalSeparator = isArabic ? ',' : currentLocale.startsWith('en') ? '.' : ',';
+    const symbol = isArabic ? 'د.ت' : 'DT';
+    return {
+      sign,
+      integer,
+      decimal,
+      decimalSeparator,
+      currency: symbol,
+      currencyBefore: false,
+    };
+  }
+
+  const formatter = new Intl.NumberFormat(currentLocale, {
+    style: 'currency',
+    currency: resolvedCurrency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const numberFormatter = new Intl.NumberFormat(currentLocale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const formattedNumber = numberFormatter.format(abs);
+  const decimalSeparator = (numberFormatter.formatToParts(1.1).find((part) => part.type === 'decimal')?.value) ?? '.';
+  const [integer = formattedNumber, decimal = ''] = formattedNumber.split(decimalSeparator);
+  const currencySymbol = formatter.formatToParts(1).find((part) => part.type === 'currency')?.value ?? resolvedCurrency;
+  const parts = formatter.formatToParts(1);
+  const currencyIndex = parts.findIndex((part) => part.type === 'currency');
+  const numberIndex = parts.findIndex((part) => part.type === 'integer');
+  const currencyBefore = currencyIndex !== -1 && numberIndex !== -1 ? currencyIndex < numberIndex : false;
+
+  return {
+    sign,
+    integer,
+    decimal,
+    decimalSeparator,
+    currency: currencySymbol,
+    currencyBefore,
+  };
+}
+
 export function formatMoney(
   value: number,
   currency?: string,

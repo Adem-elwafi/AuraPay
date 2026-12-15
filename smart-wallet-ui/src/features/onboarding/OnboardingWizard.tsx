@@ -23,7 +23,7 @@ const BUDGET_PRESETS = [1000, 2000, 3500, 5000];
 
 const choiceClass = (active: boolean) =>
   cn(
-    "flex min-w-0 flex-col items-center justify-center rounded-2xl border p-3.5 text-center transition cursor-pointer",
+    "flex min-w-0 flex-col items-center justify-center rounded-2xl border p-2.5 sm:p-3.5 text-center transition cursor-pointer",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
     active
       ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)] ring-2 ring-[var(--accent-20)] font-bold"
@@ -253,7 +253,7 @@ export default function OnboardingWizard({ isOpen, onClose }: OnboardingWizardPr
                     onClick={() => setLanguage(item.id)}
                     className={choiceClass(language === item.id)}
                   >
-                    <span className="text-sm font-bold">{item.label}</span>
+                    <span className="max-w-full truncate text-xs sm:text-sm font-bold">{item.label}</span>
                     <span className="mt-0.5 text-[11px] uppercase text-[var(--muted)]">{item.code}</span>
                   </button>
                 ))}

@@ -260,7 +260,7 @@ function OpenSyncCenterDrawer({ onClose }: { onClose: () => void }) {
           transition: isDragging ? "none" : `transform ${EXIT_MS}ms ease-out`,
           willChange: "transform",
         }}
-        className="sw-drawer-in absolute inset-y-0 end-0 flex w-full max-w-md flex-col border-s border-[var(--line-strong)] bg-[var(--surface-overlay)] pt-[env(safe-area-inset-top)] text-[var(--text)] shadow-2xl outline-none"
+        className="sw-drawer-in absolute inset-y-0 end-0 flex w-full max-w-md flex-col border-s border-[var(--line-strong)] bg-[var(--surface-overlay)] pt-[env(safe-area-inset-top)] text-[var(--text)] shadow-[var(--shadow-elevated)] outline-none"
       >
         <DrawerBody
           onClose={onClose}

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+﻿import { useState, type FormEvent } from "react";
 import { RefreshCw, Cloud, CloudOff, WifiOff } from "lucide-react";
 import { Card, CardHeader } from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
@@ -98,8 +98,8 @@ export default function CloudSyncSettingsTab() {
               className={cn(
                 "h-10 w-10 rounded-xl grid place-items-center shrink-0",
                 supabaseConfig.isConfigured
-                  ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
-                  : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                  ? "bg-[var(--positive-soft)] text-[var(--positive)]"
+                  : "bg-[var(--warning-soft)] text-[var(--warning)]"
               )}
             >
               {supabaseConfig.isConfigured ? <Cloud className="h-5 w-5" /> : <CloudOff className="h-5 w-5" />}
@@ -169,12 +169,12 @@ export default function CloudSyncSettingsTab() {
             onClick={handleToggleDevCloud}
             className={cn(
               "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
-              devCloudEnabled ? "bg-[var(--accent)]" : "bg-neutral-500"
+              devCloudEnabled ? "bg-[var(--accent)]" : "bg-[var(--line-strong)]"
             )}
           >
             <span
               className={cn(
-                "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out",
+                "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-[var(--surface)] transition duration-200 ease-in-out",
                 devCloudEnabled ? "ltr:translate-x-5 rtl:-translate-x-5" : "translate-x-0"
               )}
             />
@@ -235,15 +235,15 @@ export default function CloudSyncSettingsTab() {
               className={cn(
                 "mt-3 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold",
                 isOnline && hasCloudConnection
-                  ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
-                  : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                  ? "bg-[var(--positive-soft)] text-[var(--positive)]"
+                  : "bg-[var(--warning-soft)] text-[var(--warning)]"
               )}
             >
               <span className="h-1.5 w-1.5 rounded-full bg-current" />
               {isOnline && hasCloudConnection ? "Supabase Cloud" : isOnline ? "IndexedDB" : t("sync_offline")}
             </span>
             {pendingCount > 0 && (
-              <p className="text-xs font-semibold text-amber-800 dark:text-amber-300 mt-2">
+              <p className="text-xs font-semibold text-[var(--warning)] mt-2">
                 {pendingCount} {t("sync_pending_count")}
               </p>
             )}

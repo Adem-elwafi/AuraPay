@@ -33,10 +33,10 @@ export interface NavbarProps {
 }
 
 const menuItem =
-  "flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-start text-xs font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-2)] focus:outline-none focus-visible:bg-[var(--surface-2)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
+  "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-2)] focus:outline-none focus-visible:bg-[var(--surface-2)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
 
 const iconBtn =
-  "relative grid h-9 w-9 place-items-center rounded-xl border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] transition-colors duration-200 hover:text-[var(--text)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
+  "relative grid h-9 w-9 place-items-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] transition-[color,background-color,border-color] duration-200 hover:text-[var(--text)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-2)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg)]";
 
 export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
   const location = useLocation();
@@ -152,38 +152,31 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
   const getNotificationIcon = (type: string) => {
     switch (type) {
       case "success":
-        return <CheckCircle2 className="h-4 w-4 text-[var(--accent)]" />;
+        return <CheckCircle2 className="h-4 w-4 text-[var(--positive)]" />;
       case "warning":
-        return <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />;
+        return <AlertTriangle className="h-4 w-4 text-[var(--warning)]" />;
       case "danger":
         return <XCircle className="h-4 w-4 text-[var(--negative)]" />;
       default:
-        return <Clock className="h-4 w-4 text-[var(--accent)]" />;
+        return <Clock className="h-4 w-4 text-[var(--accent-text)]" />;
     }
   };
 
   return (
     <header
       className={cn(
-        // Full-width island; the sidebar island floats below it (insets match Sidebar)
-        "fixed inset-x-0 top-0 z-[var(--z-header)] pointer-events-none px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]",
-        "md:px-4 md:pt-[calc(env(safe-area-inset-top)+1rem)]"
+        // Integrated flat workspace header (sticks inside the rounded canvas, no floating island)
+        "sticky top-0 z-[var(--z-header)] border-b border-[var(--line)] bg-[var(--bg)] pt-[env(safe-area-inset-top)] md:rounded-t-[18px]"
       )}
     >
-      <div className="pointer-events-auto flex h-[3.75rem] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/95 ps-3 pe-2.5 shadow-xs backdrop-blur-md md:ps-4">
-        {/* Left Section: brand, page title */}
+      <div className="flex h-14 w-full items-center justify-between gap-3 px-4 sm:px-6 md:h-16 lg:px-8">
+        {/* Left Section: compact brand on mobile, page title */}
         <div className="flex min-w-0 items-center gap-2 md:gap-3">
-          {/* Compact mark on mobile (BottomNav is the primary nav; the avatar opens the drawer) */}
+          {/* Compact mark on mobile (BottomNav is the primary nav; the avatar opens the drawer). On md+ the brand lives in the frame rail. */}
           <span className="shrink-0 md:hidden">
             <Logo to="/dashboard" compact />
           </span>
-          <span className="hidden shrink-0 md:block">
-            <Logo to="/dashboard" theme={theme === "dark" ? "dark" : "light"} />
-          </span>
-
-          {/* Page title */}
-          <span aria-hidden className="hidden h-5 w-px bg-[var(--line)] md:block" />
-          <span className="min-w-0 truncate text-sm font-semibold tracking-tight text-[var(--text)]">
+          <span className="min-w-0 truncate text-base font-semibold tracking-tight text-[var(--text)] md:text-lg">
             {getPageTitle()}
           </span>
         </div>
@@ -192,19 +185,19 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           {isDemo && (
             <span
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-25)] bg-[var(--accent-soft)] px-2 py-1 text-[10px] font-bold text-[var(--accent-text)]"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[var(--warning-soft)] bg-[var(--warning-soft)] px-2.5 py-1 text-[10px] font-semibold text-[var(--warning)]"
               title={demoLabel}
             >
               <FlaskConical className="h-3 w-3 shrink-0" aria-hidden />
               <span className="lg:hidden">Demo</span>
-              <span className="hidden whitespace-nowrap lg:inline">{demoLabel}</span>
+              <span className="hidden max-w-[180px] truncate whitespace-nowrap lg:inline">{demoLabel}</span>
             </span>
           )}
           {simulatedOffline && (
             <button
               type="button"
               onClick={openSyncDrawer}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-700 hover:bg-amber-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-amber-300"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--warning-soft)] bg-[var(--warning-soft)] px-2.5 py-1 text-[10px] font-semibold text-[var(--warning)] transition-[background-color,border-color,color] duration-200 hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--warning)]"
               aria-label={offlineLabel}
               title={offlineLabel}
             >
@@ -217,7 +210,7 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
           <button
             type="button"
             onClick={openCommandPalette}
-            className="hidden h-9 w-44 cursor-pointer items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3 text-[var(--muted)] transition hover:border-[var(--line-strong)] hover:text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:flex lg:w-64"
+            className="hidden h-9 w-44 cursor-pointer items-center gap-2 rounded-lg border border-[var(--control-border)] bg-[var(--control-bg)] px-3 text-[var(--muted)] transition-[color,background-color,border-color] duration-200 hover:border-[var(--line-strong)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:flex lg:w-60"
             aria-label={`${searchLabel} (⌘K)`}
             aria-haspopup="dialog"
           >
@@ -250,13 +243,13 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute end-2 top-2 h-2 w-2 rounded-full bg-[var(--accent)] ring-2 ring-[var(--bg)] animate-pulse" />
+                <span className="absolute end-2 top-2 h-2 w-2 rounded-full bg-[var(--accent)] ring-2 ring-[var(--bg)]" />
               )}
             </button>
 
             {/* Notification Popover Dropdown */}
             {showNotifications && (
-              <div className="fixed inset-x-3 top-[calc(env(safe-area-inset-top)+5rem)] rounded-3xl border border-[var(--line-strong)] bg-[var(--surface)] p-4 shadow-[0_20px_50px_rgba(0,0,0,0.5)] backdrop-blur-2xl animate-in fade-in slide-in-from-top-2 duration-200 z-50 text-[var(--text)] sm:absolute sm:inset-x-auto sm:top-auto sm:end-0 sm:mt-3 sm:w-84">
+              <div className="fixed inset-x-3 top-[calc(env(safe-area-inset-top)+4rem)] rounded-xl border border-[var(--line-strong)] bg-[var(--surface-overlay)] p-4 shadow-[var(--shadow-elevated)] animate-in fade-in slide-in-from-top-2 duration-200 z-50 text-[var(--text)] sm:absolute sm:inset-x-auto sm:top-auto sm:end-0 sm:mt-3 sm:w-84">
                 <div className="mb-3 flex items-center justify-between border-b border-[var(--line)] pb-3">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-[var(--text)]">
@@ -282,7 +275,7 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
                   )}
                 </div>
 
-                <div className="max-h-72 overflow-y-auto space-y-2.5 pe-1">
+                <div className="max-h-[min(18rem,calc(100dvh-9rem))] overflow-y-auto space-y-2.5 pe-1">
                   {notifications.length === 0 ? (
                     <div className="py-8 text-center text-xs text-[var(--muted)] font-light select-none">
                       {tr("no_notifications", {
@@ -296,7 +289,7 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
                       <div
                         key={notif.id}
                         className={cn(
-                          "flex gap-3 rounded-2xl p-3 border transition-all duration-200",
+                          "flex gap-3 rounded-lg p-3 border transition-[color,background-color,border-color] duration-200",
                           notif.read
                             ? "border-[var(--line)] bg-[var(--surface-2)]"
                             : "border-[var(--accent-25)] bg-[var(--accent-10)]"
@@ -333,7 +326,7 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
               ref={accountTriggerRef}
               type="button"
               onClick={() => setShowAccountMenu((prev) => !prev)}
-              className="flex items-center gap-2 ps-1 pe-3 py-1 rounded-full border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              className="flex items-center gap-2 ps-1 pe-3 py-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] transition-[border-color,background-color,color] duration-200 hover:border-[var(--line-strong)] hover:bg-[var(--surface-2)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
               title={accountMenuLabel}
               aria-haspopup="menu"
               aria-expanded={showAccountMenu}
@@ -350,7 +343,7 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
             </button>
 
             {showAccountMenu && (
-              <div className="absolute end-0 top-full z-50 mt-3 w-60 rounded-2xl border border-[var(--line-strong)] bg-[var(--surface)] p-1.5 text-[var(--text)] shadow-xl">
+              <div className="absolute end-0 top-full z-50 mt-3 w-60 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-xl border border-[var(--line-strong)] bg-[var(--surface-overlay)] p-1.5 text-[var(--text)] shadow-[var(--shadow-elevated)]">
                 <div className="mb-1.5 border-b border-[var(--line)] px-3 pb-2.5 pt-1.5">
                   <p className="truncate text-xs font-semibold">{displayName}</p>
                   {user?.email && <p className="truncate text-[11px] text-[var(--muted)]">{user.email}</p>}
@@ -414,7 +407,7 @@ export function Navbar({ onOpenMobileSidebar }: NavbarProps) {
           <button
             type="button"
             onClick={onOpenMobileSidebar}
-            className="md:hidden grid h-10 w-10 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface-2)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            className="md:hidden grid h-10 w-10 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             aria-label={t("nav_open_menu")}
             aria-haspopup="dialog"
           >

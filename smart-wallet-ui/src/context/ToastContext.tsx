@@ -136,7 +136,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       case 'error':
         return <XCircle className="h-5 w-5 shrink-0 text-[var(--negative)]" aria-hidden="true" />;
       case 'warning':
-        return <AlertTriangle className="h-5 w-5 shrink-0 text-amber-500" aria-hidden="true" />;
+        return <AlertTriangle className="h-5 w-5 shrink-0 text-[var(--warning)]" aria-hidden="true" />;
       case 'info':
       default:
         return <Info className="h-5 w-5 shrink-0 text-[var(--accent)]" aria-hidden="true" />;
@@ -146,11 +146,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const borderFor = (type: ToastType) => {
     switch (type) {
       case 'success':
-        return 'border-emerald-500/30';
+        return 'border-[var(--positive-soft)]';
       case 'error':
-        return 'border-rose-500/30';
+        return 'border-[var(--negative-soft)]';
       case 'warning':
-        return 'border-amber-500/30';
+        return 'border-[var(--warning-soft)]';
       case 'info':
       default:
         return 'border-[var(--line-strong)]';
@@ -165,13 +165,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="pointer-events-none fixed bottom-20 end-4 sm:bottom-6 sm:end-6 z-[var(--z-toast)] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5"
+        className="pointer-events-none fixed bottom-20 end-4 sm:bottom-6 sm:end-6 z-[var(--z-toast)] flex w-[min(24rem,calc(100%-2rem))] flex-col gap-2.5"
       >
         {toasts.map((toast) => (
           <div
             key={toast.id}
             role={toast.type === 'error' ? 'alert' : 'status'}
-            className={`pointer-events-auto flex items-start gap-3 rounded-2xl border ${borderFor(toast.type)} bg-[var(--surface-overlay)] p-3.5 text-[var(--text)] shadow-xl backdrop-blur-xl transition-all`}
+            className={`pointer-events-auto flex items-start gap-3 rounded-xl border ${borderFor(toast.type)} bg-[var(--surface-overlay)] p-3.5 text-[var(--text)] shadow-[var(--shadow-elevated)] transition-all`}
             style={{ backgroundColor: 'var(--surface-overlay, var(--surface-1))' }}
           >
             <div className="mt-0.5">{iconFor(toast.type)}</div>
@@ -202,16 +202,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             aria-modal="true"
             aria-labelledby="sw-confirm-title"
             aria-describedby="sw-confirm-message"
-            className="w-full max-w-md rounded-2xl border border-[var(--line-strong)] bg-[var(--surface-overlay)] p-6 text-[var(--text)] shadow-2xl"
+            className="w-full max-w-md rounded-xl border border-[var(--line-strong)] bg-[var(--surface-overlay)] p-6 text-[var(--text)] shadow-[var(--shadow-elevated)]"
             style={{ backgroundColor: 'var(--surface-overlay, var(--surface-1))' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3">
               <div
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--line)] ${
                   pendingConfirm.options.variant === 'danger'
-                    ? 'bg-rose-500/15 text-[var(--negative)]'
-                    : 'bg-[var(--accent-15)] text-[var(--accent)]'
+                    ? 'bg-[var(--negative-soft)] text-[var(--negative)]'
+                    : 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
                 }`}
               >
                 <AlertTriangle className="h-5 w-5" aria-hidden="true" />
@@ -238,9 +238,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 ref={confirmButtonRef}
                 type="button"
                 onClick={() => resolveConfirm(true)}
-                className={`rounded-xl px-4 py-2 text-sm font-semibold text-white transition-all ${
+                className={`rounded-xl px-4 py-2 text-sm font-semibold text-[var(--accent-ink)] transition-all ${
                   pendingConfirm.options.variant === 'danger'
-                    ? 'bg-rose-600 hover:bg-rose-500'
+                    ? 'bg-[var(--negative)] hover:opacity-90'
                     : 'bg-[var(--accent)] hover:bg-[var(--accent-strong)]'
                 }`}
               >

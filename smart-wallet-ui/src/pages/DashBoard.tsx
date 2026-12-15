@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDownLeft, Send, Minus, Plus } from "lucide-react";
 import axios from "axios";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -30,7 +30,7 @@ import OnboardingWizard from "../features/onboarding/OnboardingWizard";
 const DEDUPE_WINDOW_MS = 10 * 60 * 1000;
 const toTime = (timestamp: string) => new Date(timestamp).getTime() || 0;
 const isDemoToken = () => localStorage.getItem("token") === "sw-demo-session";
-const PILL = "flex items-center justify-center gap-2 rounded-xl border py-2.5 px-4 text-xs font-semibold active:scale-98 transition cursor-pointer";
+const PILL = "flex min-w-0 items-center justify-center gap-2 rounded-lg border py-2.5 px-2.5 sm:px-4 text-xs font-semibold transition cursor-pointer";
 
 function mergeWithPending(serverTxs: TransactionResponse[], pendingTxs: LocalTransaction[], account?: string): DisplayTransaction[] {
   const isApplied = (local: LocalTransaction) =>
@@ -244,10 +244,10 @@ export default function DashboardPage() {
   // Full-page spinner until the first load has something to show
   if (sessionLoading || ((txLoading || analyticsLoading) && displayedTransactions.length === 0 && !dashboardStats)) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-[var(--accent-light)]">
+      <div className="flex min-h-[60dvh] flex-col items-center justify-center gap-4 text-[var(--accent-light)]">
         <div className="h-12 w-12 animate-spin rounded-full border-4 border-[var(--accent-20)] border-t-[var(--accent)]" />
-        <p className="eyebrow !text-xs tracking-[0.3em] text-[var(--muted)]">
-          {tr("dashboard_init", { fr: "Initialisation de votre espace Elite...", ar: "جارٍ تجهيز فضائك...", en: "Setting up your Elite space..." })}
+                <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-[var(--muted)]">
+          {tr("dashboard_init", { fr: "Initialisation de votre espace Elite...", ar: "جارٍ تجهيز مساحتك...", en: "Setting up your Elite space..." })}
         </p>
       </div>
     );
@@ -257,17 +257,29 @@ export default function DashboardPage() {
   const modalTitleKey = quickActionMode === "deposit" ? "confirm_deposit" : quickActionMode === "expense" ? "confirm_expense" : "confirm_transfer";
   const pills = [
     { mode: "expense" as const, Icon: Minus, label: tr("pill_expense", { fr: "Saisir Dépense", ar: "إضافة مصروف", en: "Add Expense" }),
-      tone: "border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/15" },
+      tone: "border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-2)]" },
     { mode: "deposit" as const, Icon: Plus, label: tr("pill_income", { fr: "Saisir Entrée", ar: "إضافة دخل", en: "Add Income" }),
-      tone: "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15" },
+      tone: "border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-2)]" },
   ];
   return (
     <div className="relative text-[var(--text)]">
       {isDemoSession() && (
-        <Alert variant="warning" role="status" title={t("demo_banner_title")} className="mb-5"
-          action={<Link to="/settings" className="text-xs font-semibold underline underline-offset-2">{t("nav_settings")}</Link>}>
-          {t("demo_banner_subtitle")}
-        </Alert>
+        <div
+          role="status"
+          className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-lg border border-[var(--line)] bg-[var(--warning-soft)] px-3.5 py-2 text-xs text-[var(--warning)]"
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="font-semibold">{t("demo_banner_title")}</span>
+            <span className="text-[var(--muted)]" aria-hidden>·</span>
+            <span className="text-[var(--text-secondary)]">{t("demo_banner_subtitle")}</span>
+          </div>
+          <Link
+            to="/settings"
+            className="shrink-0 font-semibold text-[var(--warning)] underline underline-offset-2 hover:opacity-80"
+          >
+            {t("nav_settings")}
+          </Link>
+        </div>
       )}
       {analyticsFailed && (
         <Alert
@@ -286,16 +298,16 @@ export default function DashboardPage() {
           <p className="tabular mt-1 text-xs text-[var(--muted)]">{periodLabel}{firstName ? ` · ${firstName}` : ""}</p>
         </div>
         <div className="hidden sm:flex gap-2.5">
-          <Button variant="outline" onClick={() => openQuickAction("deposit")}><ArrowDownLeft className="h-4 w-4" /> {t("deposit")}</Button>
-          <Button onClick={() => openQuickAction("p2p")}><Send className="h-4 w-4" /> {t("mode_p2p")}</Button>
+          <Button variant="outline" onClick={() => openQuickAction("deposit")}><ArrowDownLeft className="h-4 w-4" aria-hidden /> {t("deposit")}</Button>
+          <Button onClick={() => openQuickAction("p2p")}><Send className="h-4 w-4" aria-hidden /> {t("mode_p2p")}</Button>
         </div>
       </div>
       {/* Mobile action pills */}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:hidden">
         {pills.map(({ mode, Icon, label, tone }) => (
           <button key={mode} type="button" onClick={() => openQuickAction(mode)} className={`${PILL} ${tone}`}>
-            <Icon className="h-3.5 w-3.5" aria-hidden />
-            <span>{label}</span>
+            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 truncate">{label}</span>
           </button>
         ))}
       </div>

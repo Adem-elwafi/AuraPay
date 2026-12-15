@@ -25,22 +25,19 @@ const STATUS_STYLES: Record<
   { badgeClass: string; barClass: string; dotClass: string }
 > = {
   comfortable: {
-    badgeClass:
-      "border-emerald-600/25 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300",
-    barClass: "[&>div]:bg-emerald-600 dark:[&>div]:bg-emerald-500",
-    dotClass: "bg-emerald-600 dark:bg-emerald-400",
+    badgeClass: "border-[var(--positive-soft)] bg-[var(--positive-soft)] text-[var(--positive)]",
+    barClass: "[&>div]:bg-[var(--positive)]",
+    dotClass: "bg-[var(--positive)]",
   },
   tight: {
-    badgeClass:
-      "border-amber-600/30 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300",
-    barClass: "[&>div]:bg-amber-600 dark:[&>div]:bg-amber-500",
-    dotClass: "bg-amber-600 dark:bg-amber-400",
+    badgeClass: "border-[var(--warning-soft)] bg-[var(--warning-soft)] text-[var(--warning)]",
+    barClass: "[&>div]:bg-[var(--warning)]",
+    dotClass: "bg-[var(--warning)]",
   },
   exceeded: {
-    badgeClass:
-      "border-rose-600/30 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300",
-    barClass: "[&>div]:bg-rose-600 dark:[&>div]:bg-rose-500",
-    dotClass: "bg-rose-600 dark:bg-rose-400",
+    badgeClass: "border-[var(--negative-soft)] bg-[var(--negative-soft)] text-[var(--negative)]",
+    barClass: "[&>div]:bg-[var(--negative)]",
+    dotClass: "bg-[var(--negative)]",
   },
 };
 

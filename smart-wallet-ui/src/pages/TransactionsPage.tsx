@@ -200,12 +200,12 @@ export default function TransactionsPage() {
           <h1 className="text-2xl font-semibold tracking-tight sm:text-[26px]">{t("nav_transactions")}</h1>
           <span className="tabular rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-2.5 py-0.5 text-xs font-semibold text-[var(--muted)]">{displayCount}</span>
         </div>
-        <div className="grid grid-cols-2 gap-2.5 sm:flex">
-          <Button variant="outline" onClick={() => setQuickMode("expense")}>
-            <Minus className="h-4 w-4" aria-hidden /> {tr("pill_expense", { fr: "Saisir Dépense", ar: "إضافة مصروف", en: "Add Expense" })}
+        <div className="grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2 sm:flex">
+          <Button variant="outline" className="min-w-0" onClick={() => setQuickMode("expense")}>
+            <Minus className="h-4 w-4 shrink-0" aria-hidden /> <span className="truncate">{tr("pill_expense", { fr: "Saisir Dépense", ar: "إضافة مصروف", en: "Add Expense" })}</span>
           </Button>
-          <Button onClick={() => setQuickMode("deposit")}>
-            <Plus className="h-4 w-4" aria-hidden /> {tr("add_deposit", { fr: "Saisir Dépôt", ar: "إضافة إيداع", en: "Add Deposit" })}
+          <Button className="min-w-0" onClick={() => setQuickMode("deposit")}>
+            <Plus className="h-4 w-4 shrink-0" aria-hidden /> <span className="truncate">{tr("add_deposit", { fr: "Saisir Dépôt", ar: "إضافة إيداع", en: "Add Deposit" })}</span>
           </Button>
         </div>
       </div>

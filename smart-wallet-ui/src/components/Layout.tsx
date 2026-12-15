@@ -31,7 +31,7 @@ export default function Layout({ children }: LayoutProps) {
   const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), [setMobileSidebarOpen]);
 
   return (
-    <div className="relative min-h-screen bg-[var(--bg)] text-[var(--text)] selection:bg-[var(--accent-20)] selection:text-[var(--text)]">
+    <div className="relative min-h-dvh bg-[var(--bg)] text-[var(--text)] selection:bg-[var(--accent-20)] selection:text-[var(--text)]">
       {/* First focusable element. Focus is moved by script so the URL hash is left untouched. */}
       <a
         href="#main-content"
@@ -39,34 +39,43 @@ export default function Layout({ children }: LayoutProps) {
           e.preventDefault();
           document.getElementById("main-content")?.focus();
         }}
-        className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[var(--z-toast)] focus:rounded-xl focus:border focus:border-[var(--line-strong)] focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[var(--text)] focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[var(--z-toast)] focus:rounded-lg focus:border focus:border-[var(--line-strong)] focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
       >
         {tr("skip_to_content", { fr: "Aller au contenu", en: "Skip to content", ar: "تخطَّ إلى المحتوى" })}
       </a>
 
-      {/* Background Aura */}
+      {/* Background Aura (neutral, no glow) */}
       <AuraBackground variant="app" />
 
-      {/* Floating sidebar island below the top bar (md+) and mobile drawer */}
-      <Sidebar
-        collapsed={!sidebarExpanded}
-        onToggle={toggleSidebarExpanded}
-        onCollapse={collapseSidebar}
-        mobileOpen={mobileSidebarOpen}
-        onCloseMobile={closeMobileSidebar}
-      />
+      {/* Wefha hub frame: on md+ the coloured bezel cradles the rail and a rounded workspace canvas */}
+      <div className="relative min-h-dvh md:bg-[var(--frame-bg)] md:p-2.5 lg:p-3">
+        {/* Start-edge rail / overlay drawer, flush inside the frame */}
+        <Sidebar
+          collapsed={!sidebarExpanded}
+          onToggle={toggleSidebarExpanded}
+          onCollapse={collapseSidebar}
+          mobileOpen={mobileSidebarOpen}
+          onCloseMobile={closeMobileSidebar}
+        />
 
-      {/* Full-width floating top bar (its own island, detached from the sidebar) */}
-      <Navbar onOpenMobileSidebar={() => setMobileSidebarOpen(true)} />
+        {/* Workspace canvas: reserves the rail width on md+; the expanded sidebar overlays it */}
+        <div className="md:ps-[4.5rem]">
+          <div className="relative flex min-h-dvh min-w-0 flex-col bg-[var(--bg)] md:min-h-[calc(100dvh-1.25rem)] md:rounded-[18px] lg:min-h-[calc(100dvh-1.5rem)]">
+            <Navbar onOpenMobileSidebar={() => setMobileSidebarOpen(true)} />
 
-      {/* Main content: fixed offset for the icon rail on md+ (rail 4.5rem + 1rem inset + 1.25rem gutter);
-          the expanded sidebar floats above it, so the content never moves. */}
-      <main id="main-content" tabIndex={-1} className="min-h-screen focus:outline-none px-4 pb-24 pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:px-6 sm:pt-[calc(env(safe-area-inset-top)+5.25rem)] md:pb-16 md:pe-6 md:ps-[6.75rem] md:pt-[calc(env(safe-area-inset-top)+6.25rem)] lg:pe-8">
-        <div className="mx-auto max-w-7xl">
-          {/* A page crash shows a recovery card and leaves the navigation usable */}
-          <ErrorBoundary key={pathname}>{children}</ErrorBoundary>
+            <main
+              id="main-content"
+              tabIndex={-1}
+              className="min-w-0 flex-1 px-4 pb-24 pt-4 focus:outline-none sm:px-6 md:pb-10 md:pt-6 lg:px-8"
+            >
+              <div className="mx-auto max-w-7xl">
+                {/* A page crash shows a recovery card and leaves the navigation usable */}
+                <ErrorBoundary key={pathname}>{children}</ErrorBoundary>
+              </div>
+            </main>
+          </div>
         </div>
-      </main>
+      </div>
 
       {/* Mobile-First Native Bottom Navigation Bar */}
       <BottomNav />

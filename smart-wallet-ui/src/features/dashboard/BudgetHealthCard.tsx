@@ -1,6 +1,7 @@
 import { ArrowRight, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Card, CardHeader } from "../../components/ui/Card";
+import { ArcGauge, ProgressBar, StatusDot } from "../../components/ui/primitives";
 import { useTr } from "../../components/useTr";
 import { useLanguage } from "../../context/LanguageContext";
 import { cn } from "../../lib/cn";
@@ -18,28 +19,13 @@ export interface BudgetHealthCardProps {
 }
 
 const TONES = {
-  healthy: {
-    key: "budget_healthy_state",
-    text: "text-emerald-600 dark:text-emerald-400",
-    dot: "bg-emerald-500",
-    bar: "bg-emerald-500",
-  },
-  warning: {
-    key: "budget_warning_state",
-    text: "text-amber-600 dark:text-amber-400",
-    dot: "bg-amber-500",
-    bar: "bg-amber-500",
-  },
-  exceeded: {
-    key: "budget_exceeded",
-    text: "text-rose-600 dark:text-rose-400",
-    dot: "bg-rose-500",
-    bar: "bg-rose-500",
-  },
+  healthy: { key: "budget_healthy_state", tone: "positive" as const },
+  warning: { key: "budget_warning_state", tone: "warning" as const },
+  exceeded: { key: "budget_exceeded", tone: "negative" as const },
 } as const;
 
 const ACTION_CLASS =
-  "mt-5 flex w-full items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-4 py-3 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--accent)] cursor-pointer";
+  "mt-5 flex w-full items-center justify-between rounded-lg border border-[var(--line)] bg-[var(--surface-2)] px-4 py-3 text-xs font-semibold text-[var(--text)] transition-[background-color,border-color,color] duration-200 hover:bg-[var(--surface-3)] hover:border-[var(--line-strong)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
 
 export default function BudgetHealthCard({
   monthlySpent,
@@ -62,8 +48,10 @@ export default function BudgetHealthCard({
 
   const action = (
     <>
-      <span>{tr("budget_manage", { fr: "Ajuster budget et catégories", ar: "تعديل الميزانية والتصنيفات", en: "Adjust budget & categories" })}</span>
-      <ArrowRight className="h-4 w-4 text-[var(--accent)] rtl:rotate-180" aria-hidden />
+      <span className="min-w-0 truncate">
+        {tr("budget_manage", { fr: "Ajuster budget et catégories", ar: "تعديل الميزانية والتصنيفات", en: "Adjust budget & categories" })}
+      </span>
+      <ArrowRight className="h-4 w-4 shrink-0 text-[var(--accent-text)] rtl:rotate-180" aria-hidden />
     </>
   );
 
@@ -71,46 +59,50 @@ export default function BudgetHealthCard({
     <Card className="!p-5 sm:!p-6">
       <CardHeader title={t("budget_health_title")} icon={Wallet} />
 
-      <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium">
-        <span className={cn("h-1.5 w-1.5 rounded-full", tone.dot)} aria-hidden />
-        <span className={tone.text}>{t(tone.key)}</span>
-      </div>
-
-      <div className="mt-4 flex items-baseline justify-between gap-3 text-xs text-[var(--muted)]">
-        <span>
-          {t("budget_spent")}: <span className="tabular font-semibold text-[var(--text)]">{money(monthlySpent)}</span>
-        </span>
-        <span className="tabular font-semibold text-[var(--text)]">{Math.floor(usedPct)} %</span>
-      </div>
-      <div
-        role="progressbar"
-        aria-label={t("budget_health_title")}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.min(100, Math.floor(usedPct))}
-        className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-3)]"
-      >
-        <div
-          className={cn("h-full rounded-full transition-all duration-500", tone.bar)}
-          style={{ width: `${Math.min(100, Math.max(0, usedPct))}%` }}
+      <div className="mt-5">
+        <ArcGauge
+          value={monthlySpent}
+          max={monthlyBudget}
+          label={t("budget_spent")}
+          statusTone={tone.tone}
+          statusLabel={t(tone.key)}
         />
       </div>
-      <p className="mt-2 text-[12px] text-[var(--muted)]">
-        {t("budget_monthly_target")}: <span className="tabular">{money(monthlyBudget)}</span>
-      </p>
 
-      <dl className="mt-4 space-y-2 border-t border-[var(--line)] pt-4 text-xs">
+      <div className="mt-5 border-t border-[var(--line)] pt-4">
+        <div className="flex items-baseline justify-between gap-3 text-xs text-[var(--muted)]">
+          <span>
+            {t("budget_spent")}: <span className="tabular font-semibold text-[var(--text)]">{money(monthlySpent)}</span>
+          </span>
+          <span className="tabular font-semibold text-[var(--text-secondary)]">{Math.floor(usedPct)} %</span>
+        </div>
+        <div className="mt-2">
+          <ProgressBar
+            value={Math.min(100, Math.max(0, usedPct))}
+            label={t("budget_health_title")}
+            tone={tone.tone}
+            className="h-1.5"
+          />
+        </div>
+        <p className="mt-2 text-[12px] text-[var(--muted)]">
+          {t("budget_monthly_target")}: <span className="tabular">{money(monthlyBudget)}</span>
+        </p>
+      </div>
+
+      <dl className="mt-4 space-y-3 border-t border-[var(--line)] pt-4 text-xs">
         <div className="flex items-center justify-between gap-3">
           <dt className="text-[var(--muted)]">{remaining < 0 ? t("budget_exceeded") : t("budget_remaining")}</dt>
-          <dd className={cn("tabular text-sm font-bold", remaining < 0 ? "text-[var(--negative)]" : "text-[var(--text)]")}>
+          <dd className={cn("tabular text-sm font-semibold", remaining < 0 ? "text-[var(--negative)]" : "text-[var(--positive)]")}>
             {money(Math.abs(remaining))}
           </dd>
         </div>
         {topCategory && (
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-2.5">
             <dt className="min-w-0 text-[var(--muted)]">
-              {tr("budget_top_category", { fr: "Poste principal", ar: "أكبر تصنيف", en: "Top category" })}
-              <span className="block truncate font-semibold text-[var(--text)]">{topCategory.label}</span>
+              <span className="block text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--muted)]">
+                {tr("budget_top_category", { fr: "Poste principal", ar: "أكبر تصنيف", en: "Top category" })}
+              </span>
+              <span className="mt-0.5 block truncate text-[13px] font-semibold text-[var(--text)]">{topCategory.label}</span>
             </dt>
             <dd className="shrink-0 text-end">
               <span className="tabular block font-semibold text-[var(--text)]">{money(topCategory.amount)}</span>
@@ -118,6 +110,9 @@ export default function BudgetHealthCard({
             </dd>
           </div>
         )}
+        <div className="pt-0.5">
+          <StatusDot tone={tone.tone}>{t(tone.key)}</StatusDot>
+        </div>
       </dl>
 
       {onManageBudget ? (

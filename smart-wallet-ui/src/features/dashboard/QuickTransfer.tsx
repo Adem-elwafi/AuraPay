@@ -357,11 +357,11 @@ function QuickTransferContent({
         className={standalone ? "mb-4" : "mt-3.5"}
       />
 
-      <div className="mt-3.5 flex items-center justify-between gap-3">
-        <p className="text-[13px] leading-snug text-[var(--muted)]">
+      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
+        <p className="min-w-0 flex-1 text-[13px] leading-snug text-[var(--muted)]">
           {mode === "deposit" ? t("deposit_subtitle") : mode === "expense" ? t("expense_subtitle") : t("p2p_subtitle")}
         </p>
-        <div className="shrink-0 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3 py-1.5 text-end">
+        <div className="shrink-0 max-w-full rounded-lg border border-[var(--line)] bg-[var(--surface-2)] px-3 py-1.5 text-end">
           <p className="text-[10px] font-medium text-[var(--muted)]">{t('balance_label')}</p>
           <p className="tabular text-[13px] font-semibold text-[var(--text)]">{money(currentBalance)}</p>
         </div>
@@ -371,10 +371,10 @@ function QuickTransferContent({
         {isFrozen && (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-xs text-[var(--text)]"
+            className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[var(--warning-soft)] bg-[var(--warning-soft)] px-4 py-3 text-xs text-[var(--text)]"
           >
             <span className="flex min-w-0 flex-1 items-center gap-2">
-              <Snowflake className="h-4 w-4 shrink-0 text-sky-700 dark:text-sky-400" aria-hidden />
+              <Snowflake className="h-4 w-4 shrink-0 text-[var(--warning)]" aria-hidden />
               {t("card_frozen_notice")}
             </span>
             <Button type="button" size="sm" variant="outline" onClick={toggleCardFrozen}>
@@ -456,7 +456,7 @@ function QuickTransferContent({
                 setIsManualCategory(true);
                 setValue("category", e.target.value);
               }}
-              className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-4 py-2.5 text-sm text-[var(--text)] outline-none transition focus:border-[var(--accent)] cursor-pointer"
+              className="w-full rounded-lg border border-[var(--line)] bg-[var(--control-bg)] px-4 py-2.5 text-sm text-[var(--text)] outline-none transition focus:border-[var(--accent)] cursor-pointer"
             >
               {enabledCategories.map((c) => (
                 <option key={c.id} value={c.id} className="bg-[var(--surface)] text-[var(--text)]">
@@ -470,7 +470,7 @@ function QuickTransferContent({
         {/* Amount Input Card */}
         <div
           className={cn(
-            "rounded-xl border bg-[var(--surface-2)] px-4 pb-3.5 pt-4 transition focus-within:bg-[var(--surface)]",
+            "@container/qt rounded-xl border bg-[var(--surface-2)] px-3.5 sm:px-4 pb-3.5 pt-4 transition focus-within:bg-[var(--surface)]",
             overBalance || invalidAmount
               ? "border-[var(--negative)]"
               : "border-[var(--line)] focus-within:border-[var(--accent)]"
@@ -479,7 +479,7 @@ function QuickTransferContent({
           <label htmlFor="qt-amount" className="sr-only">
             {t('amount_label')}
           </label>
-          <div className="flex items-baseline justify-center gap-2">
+          <div className="flex min-w-0 max-w-full items-baseline justify-center gap-2 overflow-hidden">
             <Controller
               control={control}
               name="amount"
@@ -495,14 +495,14 @@ function QuickTransferContent({
                     resetError();
                   }}
                   style={{ width: `${Math.max(4, field.value.length || 4) + 0.5}ch` }}
-                  className="tabular max-w-full min-w-0 bg-transparent text-center text-4xl sm:text-5xl font-semibold tracking-tight text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
+                  className="tabular max-w-full min-w-0 bg-transparent text-center text-3xl @[260px]/qt:text-4xl sm:text-5xl font-semibold tracking-tight text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
                 />
               )}
             />
-            <span className="text-2xl font-semibold text-[var(--muted)]">{symbol}</span>
+            <span className="shrink-0 text-xl @[260px]/qt:text-2xl font-semibold text-[var(--muted)]">{symbol}</span>
           </div>
 
-          <div className="mt-4 grid grid-cols-4 gap-2">
+          <div className="mt-4 grid grid-cols-2 gap-1.5 @[220px]/qt:grid-cols-4 sm:gap-2">
             {PRESETS.map((p) => (
               <button
                 type="button"
@@ -511,7 +511,7 @@ function QuickTransferContent({
                   setValue("amount", String(p));
                   resetError();
                 }}
-                className="tabular min-h-[40px] rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)] active:scale-95 cursor-pointer"
+                className="tabular min-w-0 min-h-[40px] truncate rounded-lg border border-[var(--line)] bg-[var(--surface)] px-1.5 text-[11px] @[280px]/qt:px-2 @[280px]/qt:text-xs font-semibold text-[var(--text)] transition hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)] active:scale-95 cursor-pointer"
               >
                 {p} {symbol}
               </button>
@@ -536,7 +536,7 @@ function QuickTransferContent({
             type="date"
             max={toLocalDay(new Date())}
             {...register("selectedDate")}
-            className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-4 py-2.5 text-sm text-[var(--text)] outline-none transition focus:border-[var(--accent)] focus:bg-[var(--surface)] cursor-pointer"
+            className="w-full min-w-0 max-w-full rounded-lg border border-[var(--line)] bg-[var(--control-bg)] px-4 py-2.5 text-sm text-[var(--text)] outline-none transition focus:border-[var(--accent)] focus:bg-[var(--surface)] cursor-pointer"
           />
         </div>
 
@@ -578,7 +578,7 @@ function QuickTransferContent({
         {status === "error" && errorMessage && (
           <div
             role="alert"
-            className="flex items-center gap-2.5 rounded-2xl border border-[rgba(251,113,133,0.3)] bg-[var(--negative-15)] px-4 py-3 text-xs text-[var(--negative)]"
+            className="flex items-center gap-2.5 rounded-lg border border-[var(--negative-soft)] bg-[var(--negative-soft)] px-4 py-3 text-xs text-[var(--negative)]"
           >
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{errorMessage}</span>
@@ -588,7 +588,7 @@ function QuickTransferContent({
         {status === "queued" ? (
           <div
             role="status"
-            className="flex h-12 items-center justify-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 text-center text-sm font-semibold text-amber-800 dark:text-amber-300"
+            className="flex min-h-12 items-center justify-center gap-2 rounded-lg border border-[var(--warning-soft)] bg-[var(--warning-soft)] px-4 py-2 text-center text-sm font-semibold text-[var(--warning)]"
           >
             <CloudOff className="h-4 w-4 shrink-0" />{" "}
             {tr("qt_queued", {
@@ -600,7 +600,7 @@ function QuickTransferContent({
         ) : status === "done" ? (
           <div
             role="status"
-            className="flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--accent-15)] text-sm font-semibold text-emerald-800 dark:text-emerald-300"
+            className="flex min-h-12 items-center justify-center gap-2 rounded-lg border border-[var(--positive-soft)] bg-[var(--positive-soft)] px-4 py-2 text-sm font-semibold text-[var(--positive)]"
           >
             <CheckCircle2 className="h-4 w-4" /> {t('op_success')}
           </div>
@@ -627,11 +627,11 @@ function QuickTransferContent({
   );
 
   if (standalone) {
-    return <div className="w-full">{body}</div>;
+    return <div className="w-full min-w-0">{body}</div>;
   }
 
   return (
-    <Card className="!p-5 sm:!p-6">
+    <Card className="min-w-0 !p-5 sm:!p-6">
       {body}
     </Card>
   );

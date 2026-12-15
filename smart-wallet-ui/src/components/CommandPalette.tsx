@@ -324,7 +324,7 @@ export default function CommandPalette() {
   };
 
   return (
-    <div className="fixed inset-0 z-[var(--z-modal)] flex items-start justify-center px-3 pt-[12vh]">
+    <div className="fixed inset-0 z-[var(--z-modal)] flex items-start justify-center px-3 pt-[min(12dvh,5rem)] pb-3">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={close} aria-hidden />
 
       <div
@@ -334,7 +334,7 @@ export default function CommandPalette() {
         aria-label={title}
         tabIndex={-1}
         onKeyDown={onDialogKeyDown}
-        className="sw-rise relative flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-[var(--line-strong)] bg-[var(--surface-overlay)] text-[var(--text)] shadow-2xl outline-none"
+        className="sw-rise relative flex max-h-[min(78dvh,calc(100dvh-2.5rem))] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-[var(--line-strong)] bg-[var(--surface-overlay)] text-[var(--text)] shadow-[var(--shadow-elevated)] outline-none"
       >
         <div className="flex items-center gap-3 border-b border-[var(--line)] px-4 py-3">
           <Search className="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden />

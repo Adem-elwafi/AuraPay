@@ -426,7 +426,7 @@ export default function BeneficiaryDirectoryPanel({
                               en: `Add ${b.name} to favorites`,
                             })
                       }
-                      className={cn(isFav && "text-amber-500 dark:text-amber-400")}
+                      className={cn(isFav && "text-[var(--warning)]")}
                     >
                       <Star className={cn("h-4 w-4", isFav && "fill-current")} aria-hidden />
                     </Button>

@@ -64,14 +64,13 @@ export function Switch({
         aria-hidden
         className={cn(
           "flex h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors",
-          !checked ? "bg-neutral-500 dark:bg-neutral-600" : warning ? "bg-amber-600" : "bg-[var(--accent)]"
+          !checked ? "bg-[var(--line-strong)]" : warning ? "bg-[var(--warning)]" : "bg-[var(--accent)]"
         )}
       >
         <span
           className={cn(
-            "h-5 w-5 rounded-full shadow transition-transform",
-            // The accent is light in dark themes, where a white thumb would fade into it
-            checked && !warning ? "bg-[var(--accent-ink)]" : "bg-white",
+            "h-5 w-5 rounded-full transition-transform",
+            checked && !warning ? "bg-[var(--accent-ink)]" : "bg-[var(--surface)]",
             checked ? "ltr:translate-x-5 rtl:-translate-x-5" : "translate-x-0"
           )}
         />

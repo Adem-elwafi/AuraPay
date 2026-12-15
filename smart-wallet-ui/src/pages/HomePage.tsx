@@ -1,15 +1,15 @@
-import { useState, useRef, type CSSProperties, type MouseEvent } from 'react'
+import { useState, useRef, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
 import {
-  Sparkles,
   ArrowRight,
   ArrowUpRight,
-  ArrowDownLeft,
   Bell,
   Plus,
+  Minus,
+  Search,
   ShieldCheck,
   Zap,
   CalendarClock,
@@ -18,11 +18,11 @@ import {
   Signal,
   Wifi,
   BatteryFull,
-  Nfc,
-  Home,
+  History,
+  LayoutDashboard,
+  LayoutGrid,
+  Target,
   BarChart3,
-  CreditCard,
-  User,
   Check,
   Send,
   Lock,
@@ -42,46 +42,6 @@ if (typeof window !== 'undefined') {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Emerald Theme Tokens                                              */
-/* ------------------------------------------------------------------ */
-const THEME_VARS: Record<string, string> = {
-  '--accent': '#10B981',
-  '--accent-light': '#6EE7B7',
-  '--accent-ink': '#022C22',
-  '--accent-soft': '#ECFDF5',
-  '--accent-text': '#047857',
-  '--accent-15': 'rgba(16,185,129,0.15)',
-  '--accent-20': 'rgba(16,185,129,0.20)',
-  '--accent-25': 'rgba(16,185,129,0.25)',
-  '--accent-30': 'rgba(16,185,129,0.30)',
-  '--accent-40': 'rgba(16,185,129,0.40)',
-}
-
-/**
- * Forest-obsidian that eases into the neutral light canvas.
- * Stops are anchored to the bottom so the transition stays behind the phone at any height.
- */
-const HERO_BACKGROUND = `linear-gradient(180deg, ${[
-  '#071410 0',
-  '#0c1f18 calc(100% - 380px)',
-  '#1b3128 calc(100% - 300px)',
-  '#455a51 calc(100% - 220px)',
-  '#8d9c95 calc(100% - 150px)',
-  '#cdd4d0 calc(100% - 80px)',
-  '#eceeec calc(100% - 36px)',
-  '#f6f7f5 100%',
-].join(', ')})`
-
-/** Vaultis Platinum Elite: emerald-obsidian metal with a diagonal sheen. */
-const PLATINUM_CARD_BACKGROUND = [
-  'linear-gradient(115deg, transparent 32%, rgba(255,255,255,0.09) 46%, transparent 60%)',
-  'linear-gradient(135deg, #0b241b 0%, #0f3d2e 45%, #071913 100%)',
-].join(', ')
-
-const CHIP_CLASS =
-  'rounded-md bg-[linear-gradient(135deg,#f8fafc,#cbd5e1_45%,#94a3b8)] ring-1 ring-black/10'
-
-/* ------------------------------------------------------------------ */
 /*  Helpers                                                           */
 /* ------------------------------------------------------------------ */
 const LANGUAGES: Language[] = ['fr', 'en', 'ar']
@@ -90,6 +50,15 @@ const LANGUAGES: Language[] = ['fr', 'en', 'ar']
 const showcaseAmount = (language: Language, units: string, millimes: string) => {
   if (language === 'en') return `${units.replace(' ', ',')}.${millimes} DT`
   return `${units},${millimes} ${language === 'ar' ? 'د.ت' : 'DT'}`
+}
+
+/** "1–31 December 2026" in the active language, Latin digits everywhere. */
+const periodLine = (language: Language) => {
+  const now = new Date()
+  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
+  const locale = language === 'ar' ? 'ar-TN-u-nu-latn' : language === 'fr' ? 'fr-FR' : 'en-GB'
+  const monthYear = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(now)
+  return `1–${last} ${monthYear}`
 }
 
 const scrollToSection = (e: MouseEvent, selector: string) => {
@@ -126,19 +95,32 @@ function useDemoEntry(): DemoEntry {
   return { start: () => void start(), loading }
 }
 
+/** Flat rounded-square "V" monogram, the same mark as the Logo badge. */
+function VMark({ className = 'h-6 w-6' }: { className?: string }) {
+  return (
+    <span className={`grid shrink-0 place-items-center rounded-md bg-[var(--accent)] text-[var(--accent-ink)] ${className}`} aria-hidden>
+      <svg viewBox="0 0 32 32" className="h-[62%] w-[62%]" fill="none">
+        <path d="M7.5 8.5L16 24.5L24.5 8.5" stroke="currentColor" strokeWidth="3.6" strokeLinecap="square" strokeLinejoin="miter" />
+      </svg>
+    </span>
+  )
+}
+
 function LanguageSelector() {
   const { language, setLanguage, t } = useLanguage()
 
   return (
-    <div role="group" aria-label={t('nav_language')} dir="ltr" className="flex items-center rounded-full border border-white/10 p-0.5">
+    <div role="group" aria-label={t('nav_language')} dir="ltr" className="flex items-center rounded-lg border border-[var(--frame-border)] p-0.5">
       {LANGUAGES.map((code) => (
         <button
           key={code}
           type="button"
           aria-pressed={language === code}
           onClick={() => setLanguage(code)}
-          className={`rounded-full px-2 py-1 text-[11px] font-semibold uppercase transition-colors cursor-pointer ${
-            language === code ? 'bg-white text-zinc-950' : 'text-[#D4D4D8] hover:text-white'
+          className={`rounded-md px-2 py-1 text-[11px] font-semibold uppercase transition-colors cursor-pointer ${
+            language === code
+              ? 'bg-[var(--frame-active-bg)] text-[var(--frame-active-ink)]'
+              : 'text-[var(--frame-muted)] hover:text-[var(--frame-text)]'
           }`}
         >
           {code}
@@ -148,8 +130,14 @@ function LanguageSelector() {
   )
 }
 
+/* Shared hero button looks (sit on the framed hero) */
+const FRAME_PRIMARY =
+  'bg-[var(--frame-active-bg)] text-[var(--frame-active-ink)] hover:opacity-90'
+const FRAME_SECONDARY =
+  'border border-[var(--frame-border)] bg-[var(--frame-surface)] text-[var(--frame-text)] hover:bg-[var(--frame-surface-hover)]'
+
 /* ------------------------------------------------------------------ */
-/*  1 · Floating Navigation                                           */
+/*  1 · Flat Navigation                                               */
 /* ------------------------------------------------------------------ */
 function Navbar({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
   const navigate = useNavigate()
@@ -168,7 +156,7 @@ function Navbar({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
 
   return (
     <header className="fixed inset-x-0 top-3 z-50 px-3 sm:top-4 sm:px-4">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-2 rounded-full border border-white/10 bg-[#071410]/90 py-2 ps-3 pe-2 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.5)] backdrop-blur-md sm:py-2.5 sm:ps-5 sm:pe-2.5">
+      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-2 rounded-xl border border-[var(--frame-border)] bg-[var(--frame-bg)] py-2 ps-3 pe-2 text-[var(--frame-text)] sm:py-2.5 sm:ps-4 sm:pe-2.5">
         <Logo theme="dark" compact className="sm:hidden" />
         <Logo theme="dark" className="hidden sm:flex" />
 
@@ -178,7 +166,7 @@ function Navbar({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
               <a
                 href={link.href}
                 onClick={(e) => handleNavClick(e, link.href)}
-                className="rounded-full px-4 py-2 text-sm text-[#D4D4D8] transition-colors hover:bg-white/[0.06] hover:text-white cursor-pointer"
+                className="rounded-lg px-4 py-2 text-sm text-[var(--frame-muted)] transition-colors hover:bg-[var(--frame-surface)] hover:text-[var(--frame-text)] cursor-pointer"
               >
                 {link.label}
               </a>
@@ -194,7 +182,7 @@ function Navbar({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
               onClick={demo.start}
               disabled={demo.loading}
               aria-busy={demo.loading}
-              className="hidden items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--accent-40)] px-3 py-2 text-xs font-semibold text-[var(--accent-light)] transition-colors hover:bg-[var(--accent-15)] disabled:opacity-60 sm:inline-flex cursor-pointer"
+              className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--frame-border)] px-3 py-2 text-xs font-semibold text-[var(--frame-text)] transition-colors hover:bg-[var(--frame-surface)] disabled:opacity-60 sm:inline-flex cursor-pointer"
             >
               <Play className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden /> {demo.loading ? t('loading') : t('home_cta_demo')}
             </button>
@@ -203,7 +191,7 @@ function Navbar({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
             <button
               type="button"
               onClick={() => navigate('/dashboard')}
-              className="whitespace-nowrap rounded-full bg-[var(--accent)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-ink)] transition hover:brightness-110 sm:px-5 sm:py-2.5 sm:text-sm cursor-pointer"
+              className={`whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:px-5 sm:py-2.5 sm:text-sm cursor-pointer ${FRAME_PRIMARY}`}
             >
               {t('nav_dashboard')}
             </button>
@@ -212,14 +200,14 @@ function Navbar({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
               <button
                 type="button"
                 onClick={() => navigate('/login')}
-                className="hidden whitespace-nowrap rounded-full px-4 py-2 text-sm text-[#D4D4D8] transition-colors hover:text-white md:inline-flex cursor-pointer"
+                className="hidden whitespace-nowrap rounded-lg px-4 py-2 text-sm text-[var(--frame-muted)] transition-colors hover:text-[var(--frame-text)] md:inline-flex cursor-pointer"
               >
                 {t('home_cta_login')}
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/register')}
-                className="hidden whitespace-nowrap rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-ink)] transition hover:brightness-110 md:inline-flex cursor-pointer"
+                className={`hidden whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-semibold transition md:inline-flex cursor-pointer ${FRAME_PRIMARY}`}
               >
                 {t('home_cta_start')}
               </button>
@@ -231,7 +219,7 @@ function Navbar({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
             onClick={() => setOpen((v) => !v)}
             aria-label={t('nav_open_menu')}
             aria-expanded={open}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white hover:bg-white/10 lg:hidden cursor-pointer"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-[var(--frame-text)] hover:bg-[var(--frame-surface)] lg:hidden cursor-pointer"
           >
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -239,18 +227,18 @@ function Navbar({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
       </nav>
 
       {open && (
-        <div className="mx-auto mt-2 max-w-6xl rounded-3xl border border-white/10 bg-[#071410] p-3 shadow-xl lg:hidden">
+        <div className="mx-auto mt-2 max-w-6xl max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-xl border border-[var(--frame-border)] bg-[var(--frame-bg)] p-3 text-[var(--frame-text)] shadow-[var(--shadow-elevated)] lg:hidden">
           {links.map((link) => (
             <a
               key={link.id}
               href={link.href}
               onClick={(e) => handleNavClick(e, link.href)}
-              className="block rounded-2xl px-4 py-3 text-[#D4D4D8] hover:bg-white/5 hover:text-white"
+              className="block rounded-lg px-4 py-3 text-[var(--frame-muted)] hover:bg-[var(--frame-surface)] hover:text-[var(--frame-text)]"
             >
               {link.label}
             </a>
           ))}
-          <div className="mt-2 flex flex-col gap-2 border-t border-white/10 pt-3">
+          <div className="mt-2 flex flex-col gap-2 border-t border-[var(--frame-border)] pt-3">
             {hasToken ? (
               <button
                 type="button"
@@ -258,7 +246,7 @@ function Navbar({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
                   setOpen(false)
                   navigate('/dashboard')
                 }}
-                className="block w-full rounded-2xl bg-[var(--accent)] px-4 py-3 text-center font-semibold text-[var(--accent-ink)]"
+                className={`block w-full rounded-lg px-4 py-3 text-center font-semibold ${FRAME_PRIMARY}`}
               >
                 {t('nav_dashboard')}
               </button>
@@ -269,7 +257,7 @@ function Navbar({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
                   onClick={demo.start}
                   disabled={demo.loading}
                   aria-busy={demo.loading}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[var(--accent-40)] px-4 py-3 text-sm font-semibold text-[var(--accent-light)] disabled:opacity-60 sm:hidden"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--frame-border)] px-4 py-3 text-sm font-semibold disabled:opacity-60 sm:hidden"
                 >
                   <Play className="h-4 w-4 rtl:rotate-180" aria-hidden /> {demo.loading ? t('loading') : t('home_cta_demo')}
                 </button>
@@ -279,7 +267,7 @@ function Navbar({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
                     setOpen(false)
                     navigate('/login')
                   }}
-                  className="block w-full rounded-2xl border border-white/10 px-4 py-3 text-center text-sm font-medium text-white hover:bg-white/5"
+                  className="block w-full rounded-lg border border-[var(--frame-border)] px-4 py-3 text-center text-sm font-medium hover:bg-[var(--frame-surface)]"
                 >
                   {t('home_cta_login')}
                 </button>
@@ -289,7 +277,7 @@ function Navbar({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
                     setOpen(false)
                     navigate('/register')
                   }}
-                  className="block w-full rounded-2xl bg-[var(--accent)] px-4 py-3 text-center font-semibold text-[var(--accent-ink)]"
+                  className={`block w-full rounded-lg px-4 py-3 text-center font-semibold ${FRAME_PRIMARY}`}
                 >
                   {t('home_cta_start')}
                 </button>
@@ -303,179 +291,199 @@ function Navbar({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  2 · Concentric Orbital Network (desktop only)                     */
+/*  2 · Blueprint Grid (straight orthogonal architecture, all sizes)  */
 /* ------------------------------------------------------------------ */
-function Orbits() {
-  const rings = [
-    { size: 460, dashed: false, dots: [35, 215], cls: 'sw-orbit' },
-    { size: 700, dashed: true, dots: [120, 300], cls: 'sw-orbit-r' },
-    { size: 960, dashed: false, dots: [70, 250], cls: 'sw-orbit' },
-    { size: 1240, dashed: true, dots: [160], cls: 'sw-orbit-r' },
-  ]
-
+function BlueprintGrid() {
   return (
-    <div
+    <svg
       aria-hidden="true"
-      data-parallax="radar"
-      className="orbit-network pointer-events-none absolute left-1/2 top-[40%] hidden h-[1240px] w-[1240px] -translate-x-1/2 -translate-y-1/2 opacity-20 [mask-image:radial-gradient(circle,black_40%,transparent_70%)] lg:block"
+      data-parallax="blueprint"
+      className="pointer-events-none absolute inset-0 h-full w-full text-[var(--frame-text)] opacity-35"
+      viewBox="0 0 1200 720"
+      fill="none"
+      preserveAspectRatio="xMidYMid slice"
     >
-      {rings.map(({ size, dashed, dots, cls }) => (
-        <div
-          key={size}
-          className={`orbit-ring absolute left-1/2 top-1/2 rounded-full border border-white ${
-            dashed ? 'border-dashed' : ''
-          } ${cls}`}
-          style={{ width: size, height: size, transform: 'translate(-50%,-50%)' }}
-        >
-          {dots.map((deg) => (
-            <span
-              key={deg}
-              className="orbit-node absolute left-1/2 top-1/2 h-0 w-0"
-              style={{ transform: `rotate(${deg}deg) translateX(${size / 2}px)` }}
-            >
-              <span className="sw-glow absolute -left-1 -top-1 h-2 w-2 rounded-full bg-[var(--accent-light)]" />
-            </span>
-          ))}
-        </div>
-      ))}
-    </div>
+      <defs>
+        <pattern id="hero-ortho-grid" width="60" height="60" patternUnits="userSpaceOnUse">
+          <path d="M 60 0 L 0 0 0 60" stroke="currentColor" strokeOpacity="0.1" strokeWidth="1" />
+        </pattern>
+      </defs>
+      <rect width="1200" height="720" fill="url(#hero-ortho-grid)" />
+      {/* Vertical rails + stepped horizontal ledger divider */}
+      <line x1="120" y1="0" x2="120" y2="720" stroke="currentColor" strokeOpacity="0.16" />
+      <line x1="1080" y1="0" x2="1080" y2="720" stroke="currentColor" strokeOpacity="0.16" />
+      <line x1="0" y1="180" x2="1200" y2="180" stroke="currentColor" strokeOpacity="0.12" />
+      {/* Crosshair ticks */}
+      <path
+        d="M 104 180 H 136 M 120 164 V 196 M 1064 180 H 1096 M 1080 164 V 196"
+        stroke="currentColor"
+        strokeOpacity="0.45"
+        strokeWidth="1.25"
+      />
+      {/* Stepped hairline rules */}
+      <path d="M 140 120 H 170 V 150 M 1060 120 H 1030 V 150" stroke="currentColor" strokeOpacity="0.28" strokeWidth="1.25" />
+      <path d="M 120 540 H 200 V 580 H 280 M 1080 540 H 1000 V 580 H 920" stroke="currentColor" strokeOpacity="0.2" strokeWidth="1.25" />
+    </svg>
   )
 }
 
 /* ------------------------------------------------------------------ */
-/*  3 · Phone Screen Inside Mockup                                    */
+/*  3 · Phone Screen Inside Mockup — mirrors the real mobile home     */
 /* ------------------------------------------------------------------ */
 function PhoneScreen() {
   const navigate = useNavigate()
   const { t, language } = useLanguage()
   const tr = useTr()
-  const transfers = [
-    { id: 'p2p', name: 'Yasmine Ben Ali', meta: tr('home_tx_sent', { fr: "Virement · 2 min", ar: "تحويل · منذ دقيقتين", en: "Transfer · 2 min ago" }), amount: `-${showcaseAmount(language, '125', '000')}`, in: false },
-    { id: 'in', name: 'Mehdi Trabelsi', meta: tr('home_tx_received', { fr: "Reçu · 18 min", ar: "مستلم · منذ 18 دقيقة", en: "Received · 18 min ago" }), amount: `+${showcaseAmount(language, '340', '500')}`, in: true },
-    { id: 'steg', name: 'STEG', meta: tr('home_tx_bill', { fr: "Facture · aujourd'hui", ar: "فاتورة · اليوم", en: "Bill · today" }), amount: `-${showcaseAmount(language, '86', '200')}`, in: false },
+
+  const tabs = [
+    { id: 'dash', label: t('nav_dashboard'), icon: LayoutDashboard, active: true },
+    { id: 'tx', label: t('nav_transactions'), icon: History, active: false },
   ]
+  const tabsEnd = [
+    { id: 'budgets', label: tr('nav_budgets', { fr: 'Budgets', en: 'Budgets', ar: 'الميزانيات' }), icon: Target },
+    { id: 'more', label: tr('nav_more', { fr: 'Explorer', en: 'More', ar: 'المزيد' }), icon: LayoutGrid },
+  ]
+  const tabClass = 'flex min-w-0 flex-1 flex-col items-center gap-0.5'
 
   return (
-    <div className="font-ui relative h-full w-full overflow-hidden rounded-[2.6rem] bg-[#090b0a] text-white">
-      {/* Status bar */}
-      <div className="relative flex items-center justify-between px-7 pt-4 text-[11px] font-semibold text-zinc-300">
+    <div className="font-ui relative flex h-full w-full flex-col overflow-hidden rounded-t-[2.2rem] bg-[var(--bg)] text-[var(--text)]">
+      {/* Status bar + dynamic island */}
+      <div className="relative flex items-center justify-between px-6 pt-3 text-[10px] font-semibold text-[var(--muted)]" dir="ltr">
         <span className="tabular-nums">9:41</span>
-        <span className="flex items-center gap-1.5">
-          <Signal className="h-3 w-3" />
-          <Wifi className="h-3 w-3" />
-          <BatteryFull className="h-4 w-4" />
+        <span className="flex items-center gap-1">
+          <Signal className="h-3 w-3" aria-hidden />
+          <Wifi className="h-3 w-3" aria-hidden />
+          <BatteryFull className="h-3.5 w-3.5" aria-hidden />
         </span>
       </div>
+      <div className="absolute left-1/2 top-2 h-[22px] w-[78px] -translate-x-1/2 rounded-full bg-black" aria-hidden />
 
-      {/* Dynamic island */}
-      <div className="absolute left-1/2 top-2.5 h-[26px] w-[92px] -translate-x-1/2 rounded-full bg-black" />
-
-      <div className="relative px-5 pt-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="grid h-9 w-9 place-items-center rounded-full bg-[#047857] text-[11px] font-bold text-white ring-1 ring-white/10">
-              AE
-            </div>
-            <div className="leading-tight">
-              <p className="text-[10px] text-zinc-400">{t('greeting_evening')}</p>
-              <p className="text-[13px] font-semibold">Adem Elwafi</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="relative grid h-9 w-9 place-items-center rounded-full border border-white/[0.08] bg-white/[0.04]"
-            aria-label={t('nav_notifications')}
-          >
-            <Bell className="h-4 w-4 text-zinc-300" />
-            <span className="absolute end-2 top-2 h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
-          </button>
+      {/* Compact mobile Navbar strip */}
+      <div className="mx-3 mt-2 flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2.5 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <VMark className="h-6 w-6" />
+          <span className="truncate text-xs font-semibold">{t('nav_dashboard')}</span>
         </div>
-
-        {/* Balance */}
-        <p className="mt-6 text-[11px] uppercase tracking-[0.16em] text-zinc-400">{t('balance_label')}</p>
-        <p className="mt-1 text-[28px] font-semibold tabular-nums tracking-tight text-white" dir="ltr">{showcaseAmount(language, '2 450', '750')}</p>
-
-        {/* Quick Actions */}
-        <div className="mt-4 grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => navigate('/login')}
-            className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] py-2.5 text-[12px] font-semibold text-[var(--accent-ink)] transition hover:brightness-110 cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" strokeWidth={2.6} /> {t('deposit')}
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/login')}
-            className="flex items-center justify-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.05] py-2.5 text-[12px] font-semibold transition-colors hover:bg-white/[0.09] cursor-pointer"
-          >
-            <ArrowUpRight className="h-3.5 w-3.5" /> {t('withdraw')}
-          </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="grid h-6 w-6 place-items-center rounded-md border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)]" aria-hidden>
+            <Search className="h-3 w-3" />
+          </span>
+          <span className="relative grid h-6 w-6 place-items-center rounded-md border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)]" role="img" aria-label={t('nav_notifications')}>
+            <Bell className="h-3 w-3" />
+          </span>
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-[var(--accent)] text-[9px] font-bold text-[var(--accent-ink)]" aria-hidden>
+            AE
+          </span>
         </div>
-
-        {/* Vaultis Platinum Elite card */}
-        <div
-          className="relative mt-5 flex h-[148px] flex-col justify-between overflow-hidden rounded-2xl border border-emerald-400/20 p-4 text-white"
-          style={{ background: PLATINUM_CARD_BACKGROUND }}
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="font-display text-[19px] italic leading-none">Vaultis</p>
-              <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-200/70">Platinum Elite</p>
-            </div>
-            <Nfc className="h-5 w-5 text-white/60" />
-          </div>
-          <div className={`relative h-7 w-9 ${CHIP_CLASS}`}>
-            <div className="absolute inset-x-1.5 top-1/2 h-px bg-black/20" />
-            <div className="absolute inset-y-1 left-1/2 w-px bg-black/20" />
-          </div>
-          <div className="flex items-end justify-between" dir="ltr">
-            <p className="whitespace-nowrap font-mono text-[12px] tabular-nums tracking-[0.1em] text-white/85">•••• •••• •••• 4821</p>
-            <p className="text-[10px] font-semibold tabular-nums text-white/60">09/29</p>
-          </div>
-        </div>
-
-        {/* Recent Transfers */}
-        <div className="mt-5 flex items-center justify-between">
-          <p className="text-[13px] font-semibold text-white">{t('recent_activity')}</p>
-          <p className="text-[11px] font-medium text-[var(--accent-light)]">{t('view_all')}</p>
-        </div>
-        <ul className="mt-2.5 border-t border-white/[0.08]">
-          {transfers.map((item) => (
-            <li key={item.id} className="flex items-center gap-3 border-b border-white/[0.08] py-2.5">
-              <div
-                className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${
-                  item.in ? 'bg-emerald-500/10 text-emerald-400' : 'bg-white/[0.05] text-zinc-300'
-                }`}
-              >
-                {item.in ? <ArrowDownLeft className="h-3.5 w-3.5" /> : <ArrowUpRight className="h-3.5 w-3.5" />}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[12px] font-medium text-white">{item.name}</p>
-                <p className="text-[10px] text-zinc-400">{item.meta}</p>
-              </div>
-              <p dir="ltr" className={`text-[12px] font-semibold tabular-nums ${item.in ? 'text-emerald-400' : 'text-zinc-200'}`}>
-                {item.amount}
-              </p>
-            </li>
-          ))}
-        </ul>
       </div>
 
-      {/* Tab bar */}
-      <div className="absolute inset-x-4 bottom-4 flex items-center justify-around rounded-full border border-white/[0.08] bg-[#141916] py-3">
-        <Home className="h-4 w-4 text-[var(--accent-light)]" />
-        <BarChart3 className="h-4 w-4 text-zinc-500" />
-        <CreditCard className="h-4 w-4 text-zinc-500" />
-        <User className="h-4 w-4 text-zinc-500" />
+      {/* Body */}
+      <div className="min-h-0 flex-1 space-y-2.5 overflow-hidden px-3 pb-16 pt-3">
+        <div>
+          <p className="text-sm font-bold leading-tight">{t('nav_dashboard')}</p>
+          <p className="text-[10px] tabular-nums text-[var(--muted)]">{periodLine(language)} · TND</p>
+        </div>
+
+        {/* 2 quick action pills */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/login')}
+            className="flex min-w-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--negative)]/20 bg-[var(--negative-soft)] py-2 text-[11px] font-semibold text-[var(--negative)] cursor-pointer"
+          >
+            <Minus className="h-3 w-3 shrink-0" aria-hidden />
+            <span className="truncate">{tr('pill_expense', { fr: 'Saisir Dépense', ar: 'إضافة مصروف', en: 'Add Expense' })}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/login')}
+            className="flex min-w-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--positive)]/20 bg-[var(--positive-soft)] py-2 text-[11px] font-semibold text-[var(--positive)] cursor-pointer"
+          >
+            <Plus className="h-3 w-3 shrink-0" aria-hidden />
+            <span className="truncate">{tr('pill_income', { fr: 'Saisir Entrée', ar: 'إضافة دخل', en: 'Add Income' })}</span>
+          </button>
+        </div>
+
+        {/* BalancePanel mirror */}
+        <div className="space-y-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2.5">
+          <div className="relative pe-2 pt-1.5">
+            <div className="absolute end-0 top-0 h-[104px] w-[92%] rounded-xl bg-[var(--card-back)] opacity-45" aria-hidden />
+            <div className="relative flex min-h-[112px] flex-col justify-between overflow-hidden rounded-xl bg-[var(--card-bg)] p-3 text-[var(--card-ink)]">
+              <svg className="pointer-events-none absolute -bottom-6 -end-6 h-28 w-28 opacity-[0.12]" viewBox="0 0 120 120" fill="none" aria-hidden>
+                <circle cx="60" cy="60" r="32" stroke="currentColor" strokeWidth="18" />
+                <circle cx="60" cy="60" r="54" stroke="currentColor" strokeWidth="8" />
+              </svg>
+              <div className="relative flex items-center justify-between text-[9px] font-semibold uppercase tracking-widest opacity-80">
+                <span>Vaultis</span>
+                <span>Platinum</span>
+              </div>
+              <div className="relative">
+                <p className="text-[9px] opacity-75">{t('balance_label')}</p>
+                <p className="text-base font-bold tabular-nums" dir="ltr">{showcaseAmount(language, '1 950', '750')}</p>
+              </div>
+              <div className="relative flex items-center justify-between font-mono text-[9px] tabular-nums opacity-85" dir="ltr">
+                <span>SW-3 6395 •••• 7</span>
+                <span>05/28</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[10px]">
+              <span className="text-[var(--muted)]">{t('monthly_limit')}</span>
+              <span className="font-semibold tabular-nums" dir="ltr">42%</span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-3)]">
+              <div className="h-full w-[42%] rounded-full bg-[var(--accent)]" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-2)] p-1.5 text-center text-[10px] font-semibold">
+            {[t('deposit'), t('withdraw'), t('freeze_card')].map((label) => (
+              <span key={label} className="truncate rounded-md border border-[var(--line)] bg-[var(--surface)] px-1 py-1">
+                {label}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Hero KPI row peeking under the card */}
+        <div className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2.5">
+          <div className="min-w-0">
+            <p className="truncate text-[10px] text-[var(--muted)]">{t('revenues_month')}</p>
+            <p className="text-sm font-bold tabular-nums" dir="ltr">{showcaseAmount(language, '4 330', '500')}</p>
+          </div>
+          <span className="shrink-0 text-[10px] font-semibold tabular-nums text-[var(--positive)]" dir="ltr">↗ +12.5%</span>
+        </div>
+      </div>
+
+      {/* Real 5-tab BottomNav with raised center "+" */}
+      <div className="absolute inset-x-0 bottom-0 flex items-center justify-around border-t border-[var(--line)] bg-[var(--surface)] px-1.5 pb-2.5 pt-2 text-[9px] text-[var(--muted)]">
+        {tabs.map(({ id, label, icon: Icon, active }) => (
+          <span key={id} className={`${tabClass} ${active ? 'font-semibold text-[var(--accent-text)]' : ''}`}>
+            <Icon className="h-4 w-4" aria-hidden />
+            <span className="max-w-full truncate">{label}</span>
+          </span>
+        ))}
+        <span className="-mt-5 flex min-w-0 flex-1 flex-col items-center">
+          <span className="grid h-9 w-9 place-items-center rounded-xl border-[3px] border-[var(--surface)] bg-[var(--accent)] text-[var(--accent-ink)]">
+            <Plus className="h-4 w-4" aria-hidden />
+          </span>
+          <span className="mt-0.5 max-w-full truncate font-semibold text-[var(--text)]">{tr('nav_new', { fr: 'Nouveau', en: 'New', ar: 'جديد' })}</span>
+        </span>
+        {tabsEnd.map(({ id, label, icon: Icon }) => (
+          <span key={id} className={tabClass}>
+            <Icon className="h-4 w-4" aria-hidden />
+            <span className="max-w-full truncate">{label}</span>
+          </span>
+        ))}
       </div>
     </div>
   )
 }
 
 /* ------------------------------------------------------------------ */
-/*  4 · Central iPhone 16 Pro 3D Mockup                               */
+/*  4 · Central iPhone Mockup (flat bezel, cropped at the hero edge)  */
 /* ------------------------------------------------------------------ */
 function PhoneMockup() {
   return (
@@ -485,21 +493,12 @@ function PhoneMockup() {
     >
       <div className="lg:motion-safe:animate-[sw-float_7s_ease-in-out_infinite]">
         <div
-          className="hero-phone relative h-[640px] sm:h-[690px] [transform:none] lg:[transform:rotateX(8deg)_rotateY(-10deg)_rotateZ(1deg)] lg:[transform-style:preserve-3d] [mask-image:linear-gradient(to_bottom,black_64%,transparent_96%)] [-webkit-mask-image:linear-gradient(to_bottom,black_64%,transparent_96%)]"
+          className="hero-phone relative h-[min(640px,78dvh)] sm:h-[min(690px,80dvh)] min-h-[480px] [transform:none] lg:[transform:rotateX(8deg)_rotateY(-10deg)_rotateZ(1deg)] lg:[transform-style:preserve-3d]"
           data-parallax="phone"
         >
-          {/* Titanium Frame */}
-          <div className="absolute inset-0 rounded-[3.1rem] bg-[linear-gradient(145deg,#5B5B63_0%,#2A2A30_30%,#1A1A1F_60%,#4A4A52_100%)] p-[10px] shadow-[0_24px_48px_-24px_rgba(0,0,0,0.7),inset_0_1px_1px_rgba(255,255,255,0.25)] lg:shadow-[0_50px_100px_-30px_rgba(0,0,0,0.8),inset_0_1px_1px_rgba(255,255,255,0.25)]">
-            <div className="h-full w-full rounded-[2.65rem] bg-black p-[3px]">
-              <PhoneScreen />
-            </div>
+          <div className="absolute inset-0 rounded-t-[2.9rem] border border-b-0 border-[var(--frame-border)] bg-[#1c242b] p-[9px] pb-0">
+            <PhoneScreen />
           </div>
-          {/* Side Buttons */}
-          <span className="absolute -left-[3px] top-32 h-16 w-[3px] rounded-l bg-zinc-600" />
-          <span className="absolute -left-[3px] top-52 h-16 w-[3px] rounded-l bg-zinc-600" />
-          <span className="absolute -right-[3px] top-40 h-24 w-[3px] rounded-r bg-zinc-600" />
-          {/* Glass Reflection */}
-          <div className="pointer-events-none absolute inset-0 rounded-[3.1rem] bg-[linear-gradient(115deg,rgba(255,255,255,0.10)_0%,transparent_28%,transparent_70%,rgba(255,255,255,0.04)_100%)]" />
         </div>
       </div>
     </div>
@@ -507,59 +506,46 @@ function PhoneMockup() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  5 · Floating Micro-Cards (desktop only)                           */
+/*  5 · Flat Metric Badges (desktop only)                             */
 /* ------------------------------------------------------------------ */
 function FloatingCards() {
   const tr = useTr()
+  const badge =
+    'rounded-lg border border-[var(--frame-border)] bg-[var(--frame-surface)] px-3.5 py-3 text-[var(--frame-text)]'
 
   return (
     <>
-      {/* Top-left — Vision */}
       <div
         data-parallax="card-1"
         className="floating-card-1 absolute left-[4%] top-[8%] hidden w-[230px] lg:block xl:left-[10%]"
       >
-        <div className="sw-float-2 rounded-2xl border border-white/10 bg-[#10261d] p-4 shadow-[0_20px_40px_-20px_rgba(0,0,0,0.7)]">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--accent-15)] ring-1 ring-[var(--accent-30)]">
-            <Sparkles className="h-4 w-4 text-[var(--accent-light)]" />
-          </span>
-          <p className="font-display mt-3 text-[22px] leading-[1.1] text-white">{tr('home_card_vision', { fr: "Vos dinars, sous contrôle", ar: "دنانيرك تحت السيطرة", en: "Your dinars, under control" })}</p>
-          <p className="mt-1.5 text-[11px] text-zinc-400">TND · EUR · USD</p>
+        <div className={`sw-float-2 ${badge}`}>
+          <p className="text-[18px] font-semibold leading-tight">{tr('home_card_vision', { fr: "Vos dinars, sous contrôle", ar: "دنانيرك تحت السيطرة", en: "Your dinars, under control" })}</p>
+          <p className="mt-1.5 font-mono text-[11px] text-[var(--frame-muted)]" dir="ltr">TND · EUR · USD</p>
         </div>
       </div>
 
-      {/* Right — Metric card */}
       <div
         data-parallax="card-2"
-        className="floating-card-2 absolute right-[4%] top-[24%] hidden w-[240px] lg:block xl:right-[10%]"
+        className="floating-card-2 absolute right-[4%] top-[24%] hidden w-[220px] lg:block xl:right-[10%]"
       >
-        <div className="sw-float-3 rounded-2xl border border-white/10 bg-[#0a1a14] p-4 shadow-[0_20px_40px_-20px_rgba(0,0,0,0.7)]">
-          <span className="flex items-center gap-2 text-[12px] text-zinc-300">
-            <Zap className="h-3.5 w-3.5 text-[var(--accent-light)]" /> {tr('home_card_precision', { fr: "Précision millimes", ar: "دقة المليم", en: "Millime precision" })}
-          </span>
-          <p className="mt-2 text-[28px] font-semibold tabular-nums tracking-tight text-white" dir="ltr">
-            0,001 <span className="text-[14px] font-medium text-zinc-400">DT</span>
+        <div className={`sw-float-3 ${badge}`}>
+          <p className="text-[11px] text-[var(--frame-muted)]">{tr('home_card_precision', { fr: "Précision millimes", ar: "دقة المليم", en: "Millime precision" })}</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight" dir="ltr">
+            0,001 <span className="text-sm font-medium text-[var(--frame-muted)]">DT</span>
           </p>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
-            <div className="h-full w-full rounded-full bg-[var(--accent)]" />
-          </div>
         </div>
       </div>
 
-      {/* Bottom-left — Light card sitting in the transition to the canvas */}
       <div
         data-parallax="card-3"
-        className="floating-card-3 absolute bottom-[30%] left-[6%] hidden lg:flex xl:left-[13%]"
+        className="floating-card-3 absolute bottom-[26%] left-[6%] hidden lg:block xl:left-[13%]"
       >
-        <div className="sw-float flex items-center gap-3 rounded-full border border-[#e4e7e4] bg-white py-2 ps-2 pe-5 shadow-[0_14px_30px_-16px_rgba(15,23,42,0.35)]">
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-[#0c1f18] text-white">
-            <ShieldCheck className="h-4 w-4" />
-          </span>
+        <div className={`sw-float flex items-center gap-2.5 ${badge}`}>
+          <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--frame-muted)]" aria-hidden />
           <div className="leading-tight">
-            <p className="flex items-center gap-1 text-[12px] font-semibold text-slate-900">
-              {tr('home_card_offline_title', { fr: "Données sur votre appareil", ar: "بياناتك على جهازك", en: "Data on your device" })}
-            </p>
-            <p className="text-[11px] text-zinc-600" dir="ltr">Offline-First · 0s Cold Start</p>
+            <p className="text-[12px] font-semibold">{tr('home_card_offline_title', { fr: "Données sur votre appareil", ar: "بياناتك على جهازك", en: "Data on your device" })}</p>
+            <p className="font-mono text-[11px] text-[var(--frame-muted)]" dir="ltr">Offline-First · 0 ms</p>
           </div>
         </div>
       </div>
@@ -573,35 +559,41 @@ function FloatingCards() {
 function Hero({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
   const navigate = useNavigate()
   const { t } = useLanguage()
+  const tr = useTr()
+  const metrics = [
+    { id: 'm', value: '0,001 DT', label: tr('home_card_precision', { fr: "Précision millimes", ar: "دقة المليم", en: "Millime precision" }) },
+    { id: 'c', value: '0 ms', label: tr('home_metric_cold', { fr: "Démarrage local", ar: "بدء محلي", en: "Local cold start" }) },
+    { id: 'l', value: 'FR·EN·AR', label: tr('home_metric_rtl', { fr: "RTL / LTR natif", ar: "اتجاهان أصليان", en: "Native RTL/LTR" }) },
+  ]
 
   return (
     <section
       id="hero"
-      className="hero-section relative isolate overflow-hidden pt-28 sm:pt-36"
-      style={{ background: HERO_BACKGROUND }}
+      className="hero-section relative isolate overflow-hidden bg-[var(--frame-bg)] pt-24 text-[var(--frame-text)] sm:pt-32 [@media(max-height:760px)]:sm:pt-24"
     >
+      <BlueprintGrid />
+
       {/* Copy */}
       <div className="relative z-10 mx-auto max-w-4xl px-5 text-center sm:px-4">
         <a
           href="#features"
           onClick={(e) => scrollToSection(e, '#features')}
-          className="hero-badge group inline-flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1.5 ps-2 pe-3.5 text-[12px] text-zinc-300 transition-colors hover:border-[var(--accent-40)] sm:text-[13px]"
+          className="hero-badge group inline-flex max-w-full items-center gap-2 rounded-md border border-[var(--frame-border)] bg-[var(--frame-surface)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--frame-text)] transition-colors hover:bg-[var(--frame-surface-hover)] sm:text-[12px]"
           data-motion="badge"
         >
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--accent-light)]" />
           <span>{t('home_hero_eyebrow')}</span>
-          <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--accent-light)] transition-transform group-hover:translate-x-0.5 rtl:rotate-180" />
+          <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" />
         </a>
 
         <h1
-          className="hero-headline font-display mt-5 text-4xl leading-[1.12] text-white sm:mt-7 sm:text-5xl md:text-6xl"
+          className="hero-headline font-display mt-5 text-4xl leading-[1.12] text-[var(--frame-text)] sm:mt-7 sm:text-5xl md:text-6xl"
           data-motion="headline"
         >
           {t('home_hero_title')}
         </h1>
 
         <p
-          className="hero-subhead mx-auto mt-4 max-w-xl text-base leading-relaxed text-[#a9b8b1] sm:mt-6 sm:text-lg"
+          className="hero-subhead mx-auto mt-4 max-w-xl text-base leading-relaxed text-[var(--frame-muted)] sm:mt-6 sm:text-lg"
           data-motion="subhead"
         >
           {t('home_hero_subtitle')}
@@ -614,7 +606,7 @@ function Hero({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
               onClick={demo.start}
               disabled={demo.loading}
               aria-busy={demo.loading}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-100 disabled:opacity-60 sm:w-auto cursor-pointer"
+              className={`inline-flex w-full items-center justify-center gap-2 rounded-lg px-7 py-3.5 text-sm font-semibold transition-colors disabled:opacity-60 sm:w-auto cursor-pointer ${FRAME_PRIMARY}`}
             >
               <Play className="h-4 w-4 rtl:rotate-180" aria-hidden /> {demo.loading ? t('loading') : t('home_cta_demo')}
             </button>
@@ -622,16 +614,25 @@ function Hero({ hasToken, demo }: { hasToken: boolean; demo: DemoEntry }) {
           <button
             type="button"
             onClick={() => navigate(hasToken ? '/dashboard' : '/register')}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-7 py-3.5 text-sm font-semibold text-[var(--accent-ink)] transition hover:brightness-110 sm:w-auto cursor-pointer"
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-lg px-7 py-3.5 text-sm font-semibold transition-colors sm:w-auto cursor-pointer ${FRAME_SECONDARY}`}
           >
             {hasToken ? t('nav_dashboard') : t('home_cta_start')} <ArrowRight className="h-4 w-4 rtl:rotate-180" />
           </button>
         </div>
+
+        {/* Compact architectural metric strip (below desktop; desktop uses the badges) */}
+        <dl className="mx-auto mt-8 grid max-w-md grid-cols-3 gap-3 border-t border-[var(--frame-border)] pt-4 text-start lg:hidden">
+          {metrics.map((m) => (
+            <div key={m.id} className="min-w-0">
+              <dt className="truncate text-[11px] text-[var(--frame-muted)]">{m.label}</dt>
+              <dd className="text-sm font-bold tabular-nums" dir="ltr">{m.value}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
 
       {/* Centerpiece Visual */}
-      <div className="relative mx-auto mt-12 max-w-7xl px-4 sm:mt-20">
-        <Orbits />
+      <div className="hero-visual relative mx-auto mt-10 max-w-7xl px-4 sm:mt-14">
         <FloatingCards />
         <PhoneMockup />
       </div>
@@ -649,69 +650,72 @@ function TransferMockup({ hasToken }: { hasToken: boolean }) {
 
   return (
     <div className="transfer-mockup relative mx-auto w-full min-w-0 max-w-[520px]" data-motion="mockup">
-      <div className="relative overflow-hidden rounded-[2rem] border border-[#e4e7e4] bg-white p-4 shadow-sm sm:p-8">
-        {/* Floating Platinum Card */}
-        <div
-          className="relative mx-auto h-[190px] w-[88%] -rotate-[4deg] overflow-hidden rounded-2xl border border-emerald-400/20 p-5 text-white shadow-[0_18px_32px_-20px_rgba(7,25,19,0.7)] transition-transform duration-500 hover:rotate-0"
-          style={{ background: PLATINUM_CARD_BACKGROUND }}
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="font-display text-2xl italic leading-none">Vaultis</p>
-              <p className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-200/70">Platinum Elite</p>
+      <div className="relative overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-4 shadow-none sm:p-6">
+        {/* Overlapping flat FinBank card */}
+        <div className="relative mx-auto w-[92%] max-w-[380px] pe-3 pt-3">
+          <div className="absolute end-0 top-0 h-[172px] w-[94%] rounded-xl bg-[var(--card-back)] opacity-45 sm:h-[186px]" aria-hidden />
+          <div className="relative flex h-[176px] flex-col justify-between overflow-hidden rounded-xl bg-[var(--card-bg)] p-5 text-[var(--card-ink)] sm:h-[190px]">
+            <svg className="pointer-events-none absolute -bottom-10 -end-10 h-40 w-40 opacity-[0.12]" viewBox="0 0 120 120" fill="none" aria-hidden>
+              <circle cx="60" cy="60" r="32" stroke="currentColor" strokeWidth="18" />
+              <circle cx="60" cy="60" r="54" stroke="currentColor" strokeWidth="8" />
+            </svg>
+            <div className="relative flex items-start justify-between">
+              <div>
+                <p className="text-lg font-bold leading-none tracking-tight">Vaultis</p>
+                <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] opacity-70">Platinum</p>
+              </div>
+              <span className="h-7 w-9 rounded-md bg-[var(--card-back)] ring-1 ring-black/10" aria-hidden />
             </div>
-            <Nfc className="h-5 w-5 text-white/60" />
+            <div className="relative flex items-end justify-between font-mono text-sm tabular-nums opacity-90" dir="ltr">
+              <span className="tracking-[0.14em]">SW-3 6395 •••• 7</span>
+              <span className="text-xs">05/28</span>
+            </div>
           </div>
-          <div className={`relative mt-3 h-8 w-11 ${CHIP_CLASS}`} />
-          <p className="relative mt-3 font-mono text-sm tabular-nums tracking-[0.2em] text-white/85" dir="ltr">•••• •••• •••• 9032</p>
         </div>
 
         {/* Send Money Widget */}
-        <div className="relative -mt-10 rounded-2xl border border-[#e4e7e4] bg-white p-4 shadow-[0_14px_30px_-22px_rgba(15,23,42,0.35)] sm:p-5">
+        <div className="relative -mt-8 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-slate-900">{t('mode_p2p')}</p>
-            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-text)]">
+            <p className="text-sm font-semibold text-[var(--text)]">{t('mode_p2p')}</p>
+            <span className="text-[11px] font-semibold text-[var(--muted)]">
               {tr('home_mockup_preview', { fr: "Aperçu", ar: "معاينة", en: "Preview" })}
             </span>
           </div>
 
           <div className="mt-4 flex items-center gap-2">
-            {[
-              ['YB', '#047857'],
-              ['MT', '#0F172A'],
-              ['SL', '#64748B'],
-            ].map(([initials, color], i) => (
+            {['YB', 'MT', 'SL'].map((initials, i) => (
               <span
                 key={initials}
-                className={`grid h-10 w-10 place-items-center rounded-full text-xs font-semibold text-white ${
-                  i === 0 ? 'ring-2 ring-[var(--accent)] ring-offset-2' : ''
+                className={`grid h-10 w-10 place-items-center rounded-lg text-xs font-semibold ${
+                  i === 0
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                    : 'border border-[var(--line)] bg-[var(--surface-2)] text-[var(--text-secondary)]'
                 }`}
-                style={{ background: color }}
               >
                 {initials}
               </span>
             ))}
-            <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-zinc-300 text-zinc-500 hover:border-zinc-400 transition-colors cursor-pointer">
-              <Plus className="h-4 w-4" />
+            <span className="grid h-10 w-10 place-items-center rounded-lg border border-dashed border-[var(--line-strong)] text-[var(--muted)]">
+              <Plus className="h-4 w-4" aria-hidden />
             </span>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-end justify-between gap-2 rounded-xl border border-[#e4e7e4] bg-[#f6f7f5] px-4 py-3">
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--control-bg)] px-4 py-3">
             <div>
-              <p className="text-[11px] text-zinc-600">{tr('home_mockup_to', { fr: "Vers", ar: "إلى", en: "To" })} Yasmine Ben Ali</p>
-              <p className="text-2xl font-semibold tabular-nums tracking-tight text-slate-900" dir="ltr">{showcaseAmount(language, '250', '000')}</p>
+              <p className="text-[11px] text-[var(--muted)]">{tr('home_mockup_to', { fr: "Vers", ar: "إلى", en: "To" })} Yasmine Ben Ali</p>
+              <p className="text-2xl font-bold tabular-nums tracking-tight text-[var(--text)]" dir="ltr">{showcaseAmount(language, '250', '000')}</p>
             </div>
-            <p className="flex items-center gap-1 text-[11px] font-medium text-[var(--accent-text)]">
-              <Check className="h-3.5 w-3.5" /> {tr('home_mockup_online', { fr: "Virement en ligne", ar: "تحويل عبر الإنترنت", en: "Online transfer" })}
+            <p className="flex items-center gap-1 text-[11px] font-medium text-[var(--positive)]">
+              <Check className="h-3.5 w-3.5" aria-hidden /> {tr('home_mockup_online', { fr: "Virement en ligne", ar: "تحويل عبر الإنترنت", en: "Online transfer" })}
             </p>
           </div>
 
           <button
             type="button"
             onClick={() => navigate(hasToken ? '/dashboard' : '/login')}
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#047857] py-3 text-sm font-semibold text-white transition hover:brightness-110 cursor-pointer"
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] py-3 text-sm font-semibold text-[var(--accent-ink)] transition hover:bg-[var(--accent-strong)] cursor-pointer"
           >
-            <Send className="h-4 w-4 rtl:-scale-x-100" /> {t('confirm_transfer')}
+            <Send className="h-4 w-4 rtl:-scale-x-100" aria-hidden /> {t('confirm_transfer')}
           </button>
         </div>
       </div>
@@ -733,18 +737,18 @@ function DistributionSection({ hasToken }: { hasToken: boolean }) {
   ]
 
   return (
-    <section id="features" className="distribution-section relative bg-[#f6f7f5] px-4 pb-20 pt-10 sm:pb-28 sm:pt-12">
+    <section id="features" className="distribution-section relative bg-[var(--bg)] px-4 pb-20 pt-14 sm:pb-28 sm:pt-20">
       <div className="mx-auto max-w-3xl text-center">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-25)] bg-white px-3.5 py-1.5 text-[12px] font-semibold text-[var(--accent-text)]">
-          <Send className="h-3.5 w-3.5 rtl:-scale-x-100" /> {tr('home_features_badge', { fr: "Fonctionnalités", ar: "المزايا", en: "Features" })}
+        <span className="inline-flex items-center rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-text)]">
+          {tr('home_features_badge', { fr: "Fonctionnalités", ar: "المزايا", en: "Features" })}
         </span>
         <h2
-          className="distribution-heading font-display mt-5 text-4xl leading-[1.08] text-slate-900 sm:mt-6 sm:text-5xl md:text-6xl"
+          className="distribution-heading font-display mt-5 text-4xl leading-[1.08] text-[var(--text)] sm:mt-6 sm:text-5xl md:text-6xl"
           data-motion="distribution-header"
         >
           {t('home_features_title')}
         </h2>
-        <p className="mx-auto mt-4 max-w-lg text-base text-zinc-600 sm:mt-5 sm:text-lg">
+        <p className="mx-auto mt-4 max-w-lg text-base text-[var(--muted)] sm:mt-5 sm:text-lg">
           {tr('home_features_subtitle', { fr: "Dépenses, dépôts et virements réunis au même endroit.", ar: "المصاريف والإيداعات والتحويلات في مكان واحد.", en: "Expenses, deposits and transfers in one place." })}
         </p>
       </div>
@@ -755,15 +759,13 @@ function DistributionSection({ hasToken }: { hasToken: boolean }) {
             {features.map(({ id, icon: Icon, title, body }) => (
               <li
                 key={id}
-                className="feature-item flex gap-4 rounded-2xl border border-[#e4e7e4] bg-white p-4"
+                className="feature-item flex gap-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-none"
                 data-motion="feature-item"
               >
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-20)]">
-                  <Icon className="h-5 w-5" />
-                </span>
+                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[var(--muted)]" aria-hidden />
                 <div className="min-w-0">
-                  <h3 className="text-[17px] font-semibold text-slate-900">{title}</h3>
-                  <p className="mt-1 text-[15px] leading-relaxed text-zinc-600">{body}</p>
+                  <h3 className="text-[17px] font-semibold text-[var(--text)]">{title}</h3>
+                  <p className="mt-1 text-[15px] leading-relaxed text-[var(--muted)]">{body}</p>
                 </div>
               </li>
             ))}
@@ -773,14 +775,14 @@ function DistributionSection({ hasToken }: { hasToken: boolean }) {
             <button
               type="button"
               onClick={() => navigate(hasToken ? '/dashboard' : '/register')}
-              className="inline-flex items-center gap-2 rounded-full bg-[#047857] px-6 py-3 text-sm font-semibold text-white transition hover:brightness-110 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[var(--accent-ink)] transition hover:bg-[var(--accent-strong)] cursor-pointer"
             >
               {hasToken ? t('nav_dashboard') : t('home_cta_start')} <ArrowRight className="h-4 w-4 rtl:rotate-180" />
             </button>
             <a
               href="#security"
               onClick={(e) => scrollToSection(e, '#security')}
-              className="inline-flex items-center gap-1.5 px-3 py-3 text-sm font-semibold text-slate-900 hover:text-[var(--accent-text)] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-3 text-sm font-semibold text-[var(--text)] hover:text-[var(--accent-text)] cursor-pointer"
             >
               {tr('home_see_security', { fr: "Voir la sécurité", ar: "اطلع على الأمان", en: "See security" })} <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" />
             </a>
@@ -820,16 +822,14 @@ function SecuritySection() {
   ]
 
   return (
-    <section id="security" className="relative border-t border-[#e4e7e4] bg-[#f6f7f5] px-4 py-16 sm:py-24">
+    <section id="security" className="relative border-t border-[var(--line)] bg-[var(--bg)] px-4 py-16 sm:py-24">
       <div className="mx-auto max-w-6xl">
         <div className="grid gap-4 sm:gap-6 lg:grid-cols-3 lg:gap-8">
           {cards.map(({ id, icon: Icon, title, body }) => (
-            <div key={id} data-motion="security-card" className="rounded-3xl border border-[#e4e7e4] bg-white p-6 sm:p-8">
-              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent-25)]">
-                <Icon className="h-6 w-6" />
-              </div>
-              <h3 className="font-display mt-5 text-2xl text-slate-900 sm:mt-6">{title}</h3>
-              <p className="mt-3 text-sm leading-relaxed text-zinc-600">{body}</p>
+            <div key={id} data-motion="security-card" className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-none sm:p-8">
+              <Icon className="h-5 w-5 text-[var(--muted)]" aria-hidden />
+              <h3 className="font-display mt-4 text-2xl text-[var(--text)]">{title}</h3>
+              <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">{body}</p>
             </div>
           ))}
         </div>
@@ -847,28 +847,28 @@ function Footer({ hasToken }: { hasToken: boolean }) {
   const tr = useTr()
 
   return (
-    <footer className="border-t border-[#e4e7e4] bg-[#f6f7f5] px-4 py-8 sm:py-12">
-      <div className="mx-auto max-w-6xl rounded-3xl border border-[#e4e7e4] bg-white p-6 sm:p-10">
+    <footer className="border-t border-[var(--line)] bg-[var(--bg)] px-4 py-8 sm:py-12">
+      <div className="mx-auto max-w-6xl rounded-xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-none sm:p-10">
         <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
           <div>
             <Logo theme="light" />
-            <p className="mt-3 max-w-md text-sm text-zinc-600">
+            <p className="mt-3 max-w-md text-sm text-[var(--muted)]">
               {tr('home_footer_tagline', { fr: "Le portefeuille intelligent pensé pour le dinar tunisien, en ligne comme hors-ligne.", ar: "المحفظة الذكية المصممة للدينار التونسي، متصلاً أو دون اتصال.", en: "The smart wallet built around the Tunisian dinar, online and offline." })}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-zinc-600">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-[var(--muted)]">
             <a
               href="#features"
               onClick={(e) => scrollToSection(e, '#features')}
-              className="hover:text-slate-900 transition-colors"
+              className="hover:text-[var(--text)] transition-colors"
             >
               {tr('home_nav_features', { fr: "Fonctionnalités", ar: "المزايا", en: "Features" })}
             </a>
             <a
               href="#security"
               onClick={(e) => scrollToSection(e, '#security')}
-              className="hover:text-slate-900 transition-colors"
+              className="hover:text-[var(--text)] transition-colors"
             >
               {tr('home_nav_security', { fr: "Sécurité", ar: "الأمان", en: "Security" })}
             </a>
@@ -885,7 +885,7 @@ function Footer({ hasToken }: { hasToken: boolean }) {
                 <button
                   type="button"
                   onClick={() => navigate('/login')}
-                  className="hover:text-slate-900 transition-colors cursor-pointer"
+                  className="hover:text-[var(--text)] transition-colors cursor-pointer"
                 >
                   {t('home_cta_login')}
                 </button>
@@ -901,19 +901,19 @@ function Footer({ hasToken }: { hasToken: boolean }) {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-[#e4e7e4] pt-6 text-xs text-zinc-700 sm:mt-12 sm:flex-row sm:pt-8">
+        <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-[var(--line)] pt-6 text-xs text-[var(--muted)] sm:mt-12 sm:flex-row sm:pt-8">
           <p>© {new Date().getFullYear()} Vaultis SmartWallet</p>
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-            <Link to="/privacy" className="text-zinc-700 hover:underline">
+            <Link to="/privacy" className="hover:text-[var(--text)] hover:underline">
               {tr('home_footer_privacy', { fr: 'Confidentialité', en: 'Privacy', ar: 'الخصوصية' })}
             </Link>
-            <Link to="/terms" className="text-zinc-700 hover:underline">
+            <Link to="/terms" className="hover:text-[var(--text)] hover:underline">
               {tr('home_footer_terms', { fr: 'Conditions', en: 'Terms', ar: 'الشروط' })}
             </Link>
           </div>
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-            <span className="text-zinc-700 font-medium" dir="ltr">Offline-First</span>
+            <span className="h-2 w-2 rounded-[2px] bg-[var(--accent)]" aria-hidden />
+            <span className="font-medium" dir="ltr">Offline-First</span>
           </div>
         </div>
       </div>
@@ -948,10 +948,10 @@ export default function HomePage() {
           scrub,
         })
 
-        // 1 · Concentric Radar Rings Parallax Scrub
-        gsap.to('[data-parallax="radar"]', {
-          scale: 1.15,
-          opacity: 0.08,
+        // 1 · Blueprint grid parallax scrub
+        gsap.to('[data-parallax="blueprint"]', {
+          scale: 1.08,
+          opacity: 0.12,
           ease: 'none',
           scrollTrigger: heroScrub(1),
         })
@@ -979,7 +979,7 @@ export default function HomePage() {
           scrollTrigger: heroScrub(1),
         })
 
-        // 3 · Floating Micro-Cards Differential Parallax Speed
+        // 3 · Flat metric badges differential parallax speed
         gsap.to('[data-parallax="card-1"]', { y: -60, ease: 'none', scrollTrigger: heroScrub(1.2) })
         gsap.to('[data-parallax="card-2"]', { y: -90, ease: 'none', scrollTrigger: heroScrub(1.2) })
         gsap.to('[data-parallax="card-3"]', { y: -35, ease: 'none', scrollTrigger: heroScrub(1.2) })
@@ -1046,12 +1046,11 @@ export default function HomePage() {
   return (
     <div
       ref={containerRef}
-      className="font-ui min-h-screen overflow-x-clip bg-[#f6f7f5] antialiased selection:bg-[var(--accent)] selection:text-[var(--accent-ink)]"
-      style={THEME_VARS as CSSProperties}
+      className="font-ui min-h-dvh overflow-x-clip bg-[var(--bg)] text-[var(--text)] antialiased selection:bg-[var(--accent)] selection:text-[var(--accent-ink)]"
     >
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-slate-900 focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[var(--text)] focus:shadow-[var(--shadow-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
       >
         {tr('skip_to_content', { fr: "Aller au contenu", ar: "تخطَّ إلى المحتوى", en: "Skip to content" })}
       </a>

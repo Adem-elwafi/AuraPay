@@ -61,7 +61,7 @@ function Sheet({
   ariaLabel,
   size = "md",
   children,
-  maxHeight = "90dvh",
+  maxHeight = "92dvh",
 }: BottomSheetProps) {
   const { t } = useLanguage();
   const [dragY, setDragY] = useState(0);
@@ -292,7 +292,7 @@ function Sheet({
           maxHeight,
         }}
         className={cn(
-          "relative z-10 flex w-full flex-col overflow-hidden border-t md:border border-[var(--line-strong)] bg-[var(--surface-1)] shadow-2xl text-[var(--text)] outline-none",
+          "relative z-10 flex w-full flex-col overflow-hidden border-t md:border border-[var(--line-strong)] bg-[var(--surface-overlay)] shadow-[var(--shadow-elevated)] text-[var(--text)] outline-none",
           // Mobile: sliding sheet from bottom with rounded top
           "rounded-t-[32px] md:rounded-[28px] md:w-full",
           size === "lg" ? "md:max-w-2xl" : "md:max-w-xl",
@@ -305,7 +305,7 @@ function Sheet({
             <div className="h-1.5 w-12 rounded-full bg-[var(--line-strong)]" />
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-6 py-3.5">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 sm:px-6 py-3 [@media(max-height:540px)]:py-2">
             <div className="flex min-w-0 items-center gap-2.5">
               {headerIcon && (
                 <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[var(--accent-15)] text-[var(--accent)]">
@@ -331,7 +331,7 @@ function Sheet({
         {/* Scrollable Content */}
         <div
           ref={scrollRef}
-          className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-5 pt-4 pb-[max(env(safe-area-inset-bottom),1.5rem)] sm:px-6"
+          className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 sm:px-6 pt-3 sm:pt-4 pb-[max(env(safe-area-inset-bottom),1.25rem)]"
         >
           {children}
         </div>

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+﻿import { useState, type FormEvent } from "react";
 import {
   Sliders,
   Plus,
@@ -50,7 +50,7 @@ export default function CategoriesSettingsTab() {
   const { showToast, confirm } = useToast();
 
   const [newCatName, setNewCatName] = useState("");
-  const [newCatColor, setNewCatColor] = useState("#10b981");
+  const [newCatColor, setNewCatColor] = useState("var(--accent)");
 
   const handleAddCategory = (e: FormEvent) => {
     e.preventDefault();
@@ -102,7 +102,7 @@ export default function CategoriesSettingsTab() {
               <div className="flex items-center gap-3 min-w-0">
                 <div
                   className={cn(
-                    "grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white shadow-xs",
+                    "grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[var(--accent-ink)] shadow-none",
                     !cat.enabled && "opacity-50"
                   )}
                   style={{ backgroundColor: cat.color }}
@@ -126,7 +126,7 @@ export default function CategoriesSettingsTab() {
                   className={cn(
                     "rounded-lg px-2 py-1 text-[11px] font-semibold transition cursor-pointer",
                     cat.enabled
-                      ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/25"
+                      ? "bg-[var(--positive-soft)] text-[var(--positive)] hover:brightness-95"
                       : "bg-neutral-500/20 text-[var(--text)] hover:bg-neutral-500/30"
                   )}
                 >

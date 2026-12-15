@@ -31,28 +31,24 @@ interface ThresholdMeta {
 
 const THRESHOLD_STYLES: Record<ThresholdState, ThresholdMeta> = {
   onTrack: {
-    badgeClass:
-      "border-emerald-600/25 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300",
-    barClass: "[&>div]:bg-emerald-600 dark:[&>div]:bg-emerald-500",
-    dotClass: "bg-emerald-600 dark:bg-emerald-400",
+    badgeClass: "border-[var(--positive-soft)] bg-[var(--positive-soft)] text-[var(--positive)]",
+    barClass: "[&>div]:bg-[var(--positive)]",
+    dotClass: "bg-[var(--positive)]",
   },
   halfway: {
-    badgeClass:
-      "border-sky-600/25 bg-sky-50 text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300",
-    barClass: "[&>div]:bg-sky-600 dark:[&>div]:bg-sky-500",
-    dotClass: "bg-sky-600 dark:bg-sky-400",
+    badgeClass: "border-[var(--info-soft)] bg-[var(--info-soft)] text-[var(--info)]",
+    barClass: "[&>div]:bg-[var(--info)]",
+    dotClass: "bg-[var(--info)]",
   },
   alert: {
-    badgeClass:
-      "border-amber-600/30 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300",
-    barClass: "[&>div]:bg-amber-600 dark:[&>div]:bg-amber-500",
-    dotClass: "bg-amber-600 dark:bg-amber-400",
+    badgeClass: "border-[var(--warning-soft)] bg-[var(--warning-soft)] text-[var(--warning)]",
+    barClass: "[&>div]:bg-[var(--warning)]",
+    dotClass: "bg-[var(--warning)]",
   },
   exceeded: {
-    badgeClass:
-      "border-rose-600/30 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300",
-    barClass: "[&>div]:bg-rose-600 dark:[&>div]:bg-rose-500",
-    dotClass: "bg-rose-600 dark:bg-rose-400",
+    badgeClass: "border-[var(--negative-soft)] bg-[var(--negative-soft)] text-[var(--negative)]",
+    barClass: "[&>div]:bg-[var(--negative)]",
+    dotClass: "bg-[var(--negative)]",
   },
 };
 
@@ -215,7 +211,7 @@ export function CategoryEnvelopeCard({
             dir="ltr"
             className={cn(
               "tabular font-semibold",
-              remaining < 0 ? "text-rose-700 dark:text-rose-400" : "text-[var(--text)]"
+              remaining < 0 ? "text-[var(--negative)]" : "text-[var(--text)]"
             )}
           >
             {money(Math.abs(remaining))}
@@ -240,8 +236,8 @@ export function CategoryEnvelopeCard({
               momDelta === 0
                 ? "text-[var(--muted)]"
                 : momFavorable
-                  ? "text-emerald-700 dark:text-emerald-400"
-                  : "text-rose-700 dark:text-rose-400"
+                  ? "text-[var(--positive)]"
+                  : "text-[var(--negative)]"
             )}
           >
             {momDelta > 0 ? (

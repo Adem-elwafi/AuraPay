@@ -44,7 +44,7 @@ export function Tabs({ tabs, activeTab, onChange, ariaLabel, className }: TabsPr
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        "flex gap-1 overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-1",
+        "flex w-full max-w-full min-w-0 flex-wrap gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-1 sm:flex-nowrap sm:overflow-x-auto",
         className
       )}
     >
@@ -63,19 +63,19 @@ export function Tabs({ tabs, activeTab, onChange, ariaLabel, className }: TabsPr
             onClick={() => onChange(id)}
             onKeyDown={(e) => handleKeyDown(e, index)}
             className={cn(
-              "flex flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[12px] font-medium transition",
+              "flex min-w-0 flex-1 basis-[calc(50%-0.25rem)] sm:basis-auto cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-[color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] sm:px-3",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset",
               isActive
-                ? "bg-[var(--accent)] font-semibold text-[var(--accent-ink)] focus-visible:ring-[var(--accent-ink)]"
-                : "text-[var(--muted)] hover:text-[var(--text)] focus-visible:ring-[var(--accent)]"
+                ? "bg-[var(--accent)] font-semibold text-[var(--accent-ink)] shadow-none focus-visible:ring-[var(--accent-ink)]"
+                : "text-[var(--muted)] hover:bg-[var(--surface-3)] hover:text-[var(--text)] focus-visible:ring-[var(--accent)]"
             )}
           >
             {Icon && (
-              <span className="inline-flex" aria-hidden>
+              <span className="inline-flex shrink-0" aria-hidden>
                 <Icon className="h-3.5 w-3.5" />
               </span>
             )}
-            {label}
+            <span className="truncate">{label}</span>
             {badge !== undefined && (
               <span
                 className={cn(

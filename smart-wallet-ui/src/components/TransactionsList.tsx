@@ -492,9 +492,7 @@ const TransactionsListContent: React.FC<TransactionsListProps> = ({
                 <div className="flex items-center gap-3 min-w-0">
                   <span
                     aria-hidden
-                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[var(--line)] bg-[var(--surface)] ${
-                      isCredit ? "text-[var(--accent-text)]" : "text-[var(--muted)]"
-                    }`}
+                    className="grid h-8 w-8 shrink-0 place-items-center border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)]"
                   >
                     {isCredit ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
                   </span>
@@ -504,7 +502,7 @@ const TransactionsListContent: React.FC<TransactionsListProps> = ({
                       {tx.pendingSync && (
                         <span
                           title={t("pending_sync_badge")}
-                          className="ms-1.5 inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-1.5 py-px align-middle text-[9px] font-semibold text-amber-700 dark:text-amber-400"
+                          className="ms-1.5 inline-flex items-center gap-1 rounded-md border border-[var(--warning-soft)] bg-[var(--warning-soft)] px-1.5 py-px align-middle text-[9px] font-semibold text-[var(--warning)]"
                         >
                           <CloudOff className="h-2.5 w-2.5" aria-hidden /> {t("pending_sync_badge")}
                         </span>

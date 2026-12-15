@@ -20,14 +20,14 @@ const VARIANTS = {
   success: {
     icon: CheckCircle2,
     role: "status",
-    classes: "border-emerald-500/30 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200",
+    classes: "border-[var(--positive-soft)] bg-[var(--positive-soft)] text-[var(--positive)]",
   },
   warning: {
     icon: AlertTriangle,
     role: "alert",
-    classes: "border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200",
+    classes: "border-[var(--warning-soft)] bg-[var(--warning-soft)] text-[var(--warning)]",
   },
-  danger: { icon: AlertCircle, role: "alert", classes: "border-rose-500/30 bg-[var(--negative-15)] text-[var(--negative)]" },
+  danger: { icon: AlertCircle, role: "alert", classes: "border-[var(--negative-soft)] bg-[var(--negative-soft)] text-[var(--negative)]" },
 } as const;
 
 /** Inline banner. Warnings and errors are announced immediately, the rest politely. */
@@ -48,7 +48,7 @@ export function Alert({ variant = "info", title, children, action, onDismiss, ro
           type="button"
           onClick={onDismiss}
           aria-label={language?.t("close") ?? "Fermer"}
-          className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-[var(--surface-3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
+          className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg transition-[background-color,color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-[var(--surface-3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
         >
           <X className="h-4 w-4" aria-hidden />
         </button>

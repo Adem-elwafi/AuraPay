@@ -154,11 +154,6 @@ export function IncomeExpenseChart({
   return (
     <Card>
       <CardHeader
-        eyebrow={tr("analytics_monthly_eyebrow", {
-          fr: "Comparatif mensuel",
-          ar: "المقارنة الشهرية",
-          en: "Monthly comparison",
-        })}
         title={tr("analytics_income_vs_expenses", {
           fr: "Revenus vs Dépenses",
           ar: "المداخيل مقابل المصاريف",
@@ -176,7 +171,7 @@ export function IncomeExpenseChart({
         action={
           <div className="flex flex-wrap items-center gap-3 text-xs font-medium">
             <span className="inline-flex items-center gap-1.5 text-[var(--text)]">
-              <span className="h-2.5 w-2.5 rounded-sm bg-[var(--accent)]" aria-hidden />
+              <span className="h-2.5 w-2.5 rounded-sm bg-[var(--positive)]" aria-hidden />
               {incomeLabel}
             </span>
             <span className="inline-flex items-center gap-1.5 text-[var(--text)]">
@@ -215,8 +210,8 @@ export function IncomeExpenseChart({
                 className="pointer-events-none absolute inset-x-0 top-0 h-44 w-full"
                 preserveAspectRatio="none"
               >
-                <line x1="0" y1="0%" x2="100%" y2="0%" stroke="var(--line)" strokeDasharray="3 5" />
-                <line x1="0" y1="50%" x2="100%" y2="50%" stroke="var(--line)" strokeDasharray="3 5" />
+                <line x1="0" y1="0%" x2="100%" y2="0%" stroke="var(--line)" strokeDasharray="3 4" />
+                <line x1="0" y1="50%" x2="100%" y2="50%" stroke="var(--line)" strokeDasharray="3 4" />
                 <line x1="0" y1="99.5%" x2="100%" y2="99.5%" stroke="var(--line-strong)" />
               </svg>
 
@@ -229,6 +224,7 @@ export function IncomeExpenseChart({
                   const expensePct =
                     bucket.expenses > 0 ? Math.max(4, Math.round((bucket.expenses / maxValue) * 100)) : 0;
                   const isHovered = hoveredKey === bucket.key;
+                  const isEmpty = bucket.income === 0 && bucket.expenses === 0;
 
                   return (
                     <div
@@ -240,23 +236,31 @@ export function IncomeExpenseChart({
                       onBlur={() => setHoveredKey((prev) => (prev === bucket.key ? null : prev))}
                       aria-label={`${bucket.fullLabel}: ${incomeLabel} ${money(bucket.income)}, ${expensesLabel} ${money(bucket.expenses)}`}
                       className={cn(
-                        "group flex flex-col items-center rounded-xl px-1 pt-1 pb-2 transition outline-none",
+                        "group flex flex-col items-center rounded-xl px-1 pt-1 pb-2 transition-[background-color,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] outline-none",
                         "focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
-                        isHovered ? "bg-[var(--surface-2)]/70" : "hover:bg-[var(--surface-2)]/40"
+                        isHovered ? "bg-[var(--surface-2)]/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]" : "hover:bg-[var(--surface-2)]/45"
                       )}
                     >
                       {/* Bars column */}
                       <div className="flex h-44 w-full max-w-[56px] items-end justify-center gap-1.5 px-1">
                         <div className="flex h-full flex-1 items-end">
                           <div
-                            className="w-full rounded-t-md bg-[var(--accent)] transition-all duration-300"
+                            className={cn(
+                              "w-full rounded-t-md bg-[var(--positive)] transition-[height,opacity,filter] duration-300",
+                              isHovered ? "brightness-110 shadow-[0_0_0_1px_var(--line-strong)]" : "",
+                              bucket.income === 0 ? "opacity-25" : ""
+                            )}
                             style={{ height: `${incomePct}%` }}
                             title={`${incomeLabel}: ${money(bucket.income)}`}
                           />
                         </div>
                         <div className="flex h-full flex-1 items-end">
                           <div
-                            className="w-full rounded-t-md bg-[var(--negative)] transition-all duration-300"
+                            className={cn(
+                              "w-full rounded-t-md bg-[var(--negative)] transition-[height,opacity,filter] duration-300",
+                              isHovered ? "brightness-110 shadow-[0_0_0_1px_var(--line-strong)]" : "",
+                              bucket.expenses === 0 ? "opacity-25" : ""
+                            )}
                             style={{ height: `${expensePct}%` }}
                             title={`${expensesLabel}: ${money(bucket.expenses)}`}
                           />
@@ -267,13 +271,19 @@ export function IncomeExpenseChart({
                       <span className="mt-2 text-xs font-semibold capitalize text-[var(--text)]">
                         {bucket.label}
                       </span>
-                      <div className="mt-1 flex flex-col items-center gap-0.5 text-[10px] leading-tight">
-                        <span className="tabular font-medium text-[var(--positive)]">
-                          {money(bucket.income)}
-                        </span>
-                        <span className="tabular font-medium text-[var(--negative)]">
-                          {money(bucket.expenses)}
-                        </span>
+                      <div className="mt-1 flex min-h-[2.1rem] flex-col items-center justify-start gap-0.5 text-[10px] leading-tight">
+                        {isEmpty ? (
+                          <span className="tabular font-medium text-[var(--muted)]">—</span>
+                        ) : (
+                          <>
+                            <span className={cn("tabular font-medium", bucket.income > 0 ? "text-[var(--positive)]" : "text-[var(--muted)]")}>
+                              {bucket.income > 0 ? money(bucket.income) : "—"}
+                            </span>
+                            <span className={cn("tabular font-medium", bucket.expenses > 0 ? "text-[var(--negative)]" : "text-[var(--muted)]")}>
+                              {bucket.expenses > 0 ? money(bucket.expenses) : "—"}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                   );
@@ -282,20 +292,20 @@ export function IncomeExpenseChart({
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-3 border-t border-[var(--line)] pt-4">
-            <div>
+          <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[var(--line)] pt-4 min-[380px]:grid-cols-3">
+            <div className="min-w-0">
               <p className="text-[11px] font-medium text-[var(--muted)]">{incomeLabel}</p>
               <p className="tabular mt-0.5 text-sm font-semibold text-[var(--positive)]">
                 {money(totals.income)}
               </p>
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-[11px] font-medium text-[var(--muted)]">{expensesLabel}</p>
               <p className="tabular mt-0.5 text-sm font-semibold text-[var(--negative)]">
                 {money(totals.expenses)}
               </p>
             </div>
-            <div className="text-end">
+            <div className="min-w-0 min-[380px]:text-end">
               <p className="text-[11px] font-medium text-[var(--muted)]">{netLabel}</p>
               <p
                 className={cn(

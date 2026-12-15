@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Coins, Globe, Eye, EyeOff, RotateCcw } from "lucide-react";
 import { Card, CardHeader } from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
@@ -14,7 +14,7 @@ const LABEL_CLASS = "text-xs font-bold uppercase tracking-wider text-[var(--mute
 
 const choiceClass = (active: boolean) =>
   cn(
-    "flex min-w-0 flex-col items-center justify-center p-3 rounded-2xl border text-center transition cursor-pointer",
+    "flex min-w-0 flex-col items-center justify-center p-2 sm:p-3 rounded-2xl border text-center transition cursor-pointer",
     active
       ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)] ring-2 ring-[var(--accent-20)] font-bold"
       : "border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--text)]"
@@ -30,12 +30,12 @@ export function Switch({ checked, onToggle, label }: { checked: boolean; onToggl
       onClick={onToggle}
       className={cn(
         "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out",
-        checked ? "bg-[var(--accent)]" : "bg-neutral-500"
+        checked ? "bg-[var(--accent)]" : "bg-[var(--line-strong)]"
       )}
     >
       <span
         className={cn(
-          "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out",
+          "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-[var(--surface)] transition duration-200 ease-in-out",
           checked ? "ltr:translate-x-5 rtl:-translate-x-5" : "translate-x-0"
         )}
       />
@@ -82,7 +82,7 @@ export default function GeneralSettingsTab() {
       {/* Currency & Budget */}
       <Card className="flex min-w-0 flex-col justify-between">
         <div>
-          <CardHeader title={t("settings_budget_section")} eyebrow={t("settings_appearance")} icon={Coins} />
+          <CardHeader title={t("settings_budget_section")} icon={Coins} />
           <div className="mt-5 space-y-4">
             <div>
               <span className={LABEL_CLASS}>{t("settings_currency_label")}</span>
@@ -170,7 +170,7 @@ export default function GeneralSettingsTab() {
       <Card className="min-w-0">
         <CardHeader
           title={tr("settings_display_title", { fr: "Langue & Affichage", ar: "اللغة والعرض", en: "Language & Display" })}
-          eyebrow={tr("settings_display_eyebrow", { fr: "Interface & Accessibilité", ar: "الواجهة وسهولة الاستخدام", en: "Interface & Accessibility" })}
+          description={tr("settings_display_hint", { fr: "Interface et accessibilité", ar: "الواجهة وإمكانية الوصول", en: "Interface & Accessibility" })}
           icon={Globe}
         />
         <div className="mt-5 space-y-4">
@@ -192,7 +192,7 @@ export default function GeneralSettingsTab() {
                   onClick={() => setLanguage(item.id)}
                   className={choiceClass(language === item.id)}
                 >
-                  <span className="text-sm font-bold">{item.label}</span>
+                  <span className="max-w-full truncate text-xs sm:text-sm font-bold">{item.label}</span>
                 </button>
               ))}
             </div>

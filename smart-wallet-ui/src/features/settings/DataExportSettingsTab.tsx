@@ -1,4 +1,4 @@
-import { Database, Download, FileSpreadsheet, FileJson, FlaskConical, RotateCcw, ShieldAlert, Sliders, Trash2 } from "lucide-react";
+﻿import { Database, Download, FileSpreadsheet, FileJson, FlaskConical, RotateCcw, ShieldAlert, Sliders, Trash2 } from "lucide-react";
 import { Card, CardHeader } from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import { isDemoSession } from "../../components/appEvents";
@@ -179,16 +179,16 @@ export default function DataExportSettingsTab() {
 
       <Card>
         <CardHeader
-          title={tr("settings_data_title", { fr: "Données, Export & Statut Cloud", ar: "البيانات والتصدير وحالة السحابة", en: "Data, Export & Cloud Status" })}
-          eyebrow={t("settings_demo_section")}
+          title={tr("settings_data_title", { fr: "Données, export & statut cloud", ar: "البيانات والتصدير وحالة السحابة", en: "Data, Export & Cloud Status" })}
+          description={t("settings_demo_section")}
           icon={Database}
         />
 
         <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
-          <div className="min-w-0 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-4 flex flex-col justify-between">
+          <div className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-4 flex flex-col justify-between shadow-none">
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <FileSpreadsheet className="h-4 w-4 text-[var(--accent)]" />
+                <FileSpreadsheet className="h-4 w-4 text-[var(--accent-text)]" />
                 <span className="text-xs font-bold text-[var(--text)]">CSV / Excel</span>
               </div>
               <p className="text-xs text-[var(--muted)] leading-relaxed">
@@ -206,10 +206,10 @@ export default function DataExportSettingsTab() {
             </div>
           </div>
 
-          <div className="min-w-0 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-4 flex flex-col justify-between">
+          <div className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-4 flex flex-col justify-between shadow-none">
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <FileJson className="h-4 w-4 text-sky-400" />
+                <FileJson className="h-4 w-4 text-[var(--info)]" />
                 <span className="text-xs font-bold text-[var(--text)]">JSON</span>
               </div>
               <p className="text-xs text-[var(--muted)] leading-relaxed">
@@ -236,7 +236,7 @@ export default function DataExportSettingsTab() {
         </div>
 
         {/* Danger Zone */}
-        <div className="mt-6 rounded-2xl border border-rose-500/30 bg-rose-500/5 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="mt-6 rounded-2xl border border-[var(--negative-soft)] bg-[var(--negative-soft)]/40 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-[var(--negative)] font-bold text-xs uppercase tracking-wider">
               <ShieldAlert className="h-4 w-4" />

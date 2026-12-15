@@ -53,15 +53,17 @@ export default function RecentActivity({
               tItem.description && tItem.description.trim() !== ""
                 ? tItem.description
                 : incoming
-                ? tr("activity_received", { fr: "Virement reçu", ar: "تحويل مستلم", en: "Transfer received" })
+                ? tr("activity_received", { fr: "Virement reçu", ar: "تم استلام تحويل", en: "Transfer received" })
                 : tr("activity_purchase", { fr: "Achat / Dépense", ar: "شراء / مصروف", en: "Purchase / Expense" });
 
             return (
-              <li key={tItem.pendingSync ? `pending-${tItem.id}` : tItem.id} className="flex items-center gap-3 py-2.5 rounded-lg px-2 transition-colors hover:bg-[var(--surface-2)]">
+              <li key={tItem.pendingSync ? `pending-${tItem.id}` : tItem.id} className="group flex items-center gap-3 rounded-lg px-2 py-2.5 transition-[background-color] duration-200 hover:bg-[var(--surface-2)]">
                 <span
                   aria-hidden
-                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[var(--line)] bg-[var(--surface-2)] ${
-                    incoming ? "text-[var(--accent-text)]" : "text-[var(--muted)]"
+                  className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg border ${
+                    incoming
+                      ? "border-[var(--line)] bg-[var(--surface-2)] text-[var(--positive)]"
+                      : "border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)]"
                   }`}
                 >
                   {incoming ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
@@ -72,7 +74,7 @@ export default function RecentActivity({
                     {tItem.pendingSync && (
                     <span
                       title={tr("activity_pending_hint", { fr: "Enregistrée hors-ligne, en attente de synchronisation", ar: "محفوظة دون اتصال، في انتظار المزامنة", en: "Saved offline, waiting to sync" })}
-                      className="ms-1.5 inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-1.5 py-px align-middle text-[10px] font-semibold text-amber-400"
+                      className="ms-1.5 inline-flex items-center gap-1 rounded-md border border-[var(--warning-soft)] bg-[var(--warning-soft)] px-1.5 py-px align-middle text-[10px] font-semibold text-[var(--warning)]"
                     >
                       <CloudOff className="h-2.5 w-2.5" aria-hidden /> {t("pending_sync_badge")}
                     </span>
@@ -87,9 +89,9 @@ export default function RecentActivity({
                 </div>
                 <div className="text-end">
                   <p
-                    className={`tabular text-[14px] font-bold ${
-                      incoming ? "text-[var(--accent-text)]" : "text-[var(--text)]"
-                    }`}
+                  className={`tabular text-[14px] font-semibold ${
+                    incoming ? "text-[var(--positive)]" : "text-[var(--text)]"
+                  }`}
                   >
                     {discreetMode ? "••••" : formatMoney(signedAmount, currency, undefined, { signed: true })}
                   </p>

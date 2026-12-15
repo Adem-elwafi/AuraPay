@@ -166,9 +166,9 @@ export default function QrPayPanel({
           />
         ) : (
           <div className="mt-5 space-y-4">
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-5">
-              {/* Always white background + pure black modules for WCAG contrast in Light & Dark modes */}
-              <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-5 shadow-none">
+              {/* Always white background + pure black modules for WCAG contrast and reliable camera scanning */}
+              <div className="rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] p-4 shadow-none">
                 <svg
                   role="img"
                   aria-label={qrAriaLabel}
@@ -176,8 +176,8 @@ export default function QrPayPanel({
                   shapeRendering="crispEdges"
                   className="h-44 w-44 sm:h-52 sm:w-52"
                 >
-                  <rect width={qrSvg.size + 2} height={qrSvg.size + 2} fill="#ffffff" />
-                  <path d={qrSvg.pathD} fill="#000000" />
+                  <rect width={qrSvg.size + 2} height={qrSvg.size + 2} fill="var(--surface)" />
+                  <path d={qrSvg.pathD} fill="var(--text)" />
                 </svg>
               </div>
 

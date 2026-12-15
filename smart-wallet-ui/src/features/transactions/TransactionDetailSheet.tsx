@@ -91,7 +91,7 @@ export function TransactionAmount({ amount, incoming, className }: { amount: num
 function PendingBadge() {
   const { t } = useLanguage();
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-1.5 py-px text-[10px] font-semibold text-amber-800 dark:text-amber-400">
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--warning-soft)] bg-[var(--warning-soft)] px-1.5 py-px text-[10px] font-semibold text-[var(--warning)]">
       <CloudOff className="h-2.5 w-2.5" aria-hidden /> {t("pending_sync_badge")}
     </span>
   );
@@ -417,7 +417,7 @@ function Details({
             <img
               src={currentTx.receiptUrl}
               alt={tr("tx_receipt_alt", { fr: "Reçu de la transaction", ar: "إيصال المعاملة", en: "Transaction receipt" })}
-              className={receiptExpanded ? "max-h-[60vh] w-full object-contain" : "h-32 w-full object-cover"}
+              className={receiptExpanded ? "max-h-[60dvh] w-full object-contain" : "h-32 w-full object-cover"}
             />
           </button>
         </div>

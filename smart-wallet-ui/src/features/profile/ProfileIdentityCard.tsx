@@ -241,7 +241,7 @@ export default function ProfileIdentityCard({ mode, profile, onProfileSaved, onD
         <CardHeader title={tr("profile_identity", { fr: "Profil Numérique", ar: "الهوية الرقمية", en: "Digital Profile" })} className="text-start" />
 
         <CardContent className="mt-2 flex flex-col items-center">
-          <div className="relative my-4 h-28 w-28 rounded-full overflow-hidden ring-4 ring-[var(--accent)] ring-offset-4 ring-offset-[var(--bg)] bg-[var(--surface-2)] flex items-center justify-center shadow-sm">
+          <div className="relative my-4 h-28 w-28 rounded-full overflow-hidden ring-4 ring-[var(--accent)] ring-offset-4 ring-offset-[var(--bg)] bg-[var(--surface-2)] flex items-center justify-center shadow-none">
             {avatarUrl ? (
               <img
                 src={avatarUrl}
@@ -263,7 +263,7 @@ export default function ProfileIdentityCard({ mode, profile, onProfileSaved, onD
               <label
                 htmlFor="avatar-upload"
                 aria-disabled={saving || uploadingAvatar}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] shadow-2xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] shadow-none transition cursor-pointer"
               >
                 {uploadingAvatar ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" aria-hidden />
@@ -287,7 +287,7 @@ export default function ProfileIdentityCard({ mode, profile, onProfileSaved, onD
                 <button
                   type="button"
                   onClick={handleRemoveAvatar}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-[var(--negative)] hover:bg-rose-500/20 transition cursor-pointer shadow-2xs"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--negative-soft)] bg-[var(--negative-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--negative)] hover:opacity-90 transition cursor-pointer shadow-none"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   {t("delete")}

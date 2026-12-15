@@ -35,7 +35,7 @@ const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextFiel
         className={cn(
           "group flex h-11 items-center gap-2.5 rounded-xl border bg-[var(--surface-2)] px-3.5 transition",
           "focus-within:border-[var(--accent)] focus-within:bg-[var(--surface)]",
-          error ? "border-rose-400" : "border-[var(--line)]",
+          error ? "border-[var(--negative)]" : "border-[var(--line)]",
           containerClassName
         )}
       >
@@ -59,7 +59,7 @@ const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextFiel
         {trailing}
       </div>
       {error ? (
-        <p id={`${inputId}-error`} className="mt-1.5 text-[12px] text-[var(--negative)]">
+        <p id={`${inputId}-error`} className="mt-1.5 text-[12px] font-medium text-[var(--negative)]">
           {error}
         </p>
       ) : hint ? (

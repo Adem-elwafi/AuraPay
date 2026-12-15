@@ -37,7 +37,7 @@ describe("Switch", () => {
     const { rerender } = render(<Switch checked={false} onChange={() => {}} label="Offline" />);
     const track = () => screen.getByRole("switch").lastElementChild as HTMLElement;
     const thumb = () => track().firstElementChild as HTMLElement;
-    expect(track()).toHaveClass("bg-neutral-500", "dark:bg-neutral-600");
+    expect(track()).toHaveClass("bg-[var(--line-strong)]");
     expect(thumb()).toHaveClass("translate-x-0");
 
     rerender(<Switch checked onChange={() => {}} label="Offline" />);
@@ -45,7 +45,7 @@ describe("Switch", () => {
     expect(thumb()).toHaveClass("ltr:translate-x-5", "rtl:-translate-x-5");
 
     rerender(<Switch checked tone="warning" onChange={() => {}} label="Offline" />);
-    expect(track()).toHaveClass("bg-amber-600");
+    expect(track()).toHaveClass("bg-[var(--warning)]");
   });
 
   it("shows title and description and links the description", () => {

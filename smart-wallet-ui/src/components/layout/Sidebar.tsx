@@ -53,9 +53,9 @@ interface NavEntry {
 // Same easing as .sw-rise so the rail, header and content move together.
 const EASE = "ease-[cubic-bezier(0.2,0.7,0.2,1)] motion-reduce:transition-none";
 const FOCUS =
-  "outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]";
+  "outline-none focus-visible:ring-2 focus-visible:ring-[var(--sidebar-text)]";
 const ICON_BTN = cn(
-  "grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] transition-colors duration-200 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:text-[var(--text)] cursor-pointer",
+  "grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-[var(--sidebar-border)] bg-[var(--sidebar-surface)] text-[var(--sidebar-muted)] transition-[color,background-color,border-color] duration-200 hover:border-[var(--sidebar-text)] hover:bg-[var(--sidebar-surface-hover)] hover:text-[var(--sidebar-text)] cursor-pointer",
   FOCUS
 );
 const SWIPE_CLOSE_PX = 70;
@@ -214,24 +214,18 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
           aria-label={rail ? label : undefined}
           title={rail ? label : undefined}
           className={cn(
-            "group relative flex h-10 items-center gap-3 rounded-xl text-[13px] font-medium transition-colors duration-200",
+            "group relative flex h-10 items-center gap-3 rounded-lg text-[13px] font-medium transition-[color,background-color] duration-200",
             FOCUS,
             rail ? "mx-auto w-10 justify-center" : "px-3",
             active
-              ? "bg-[var(--accent-soft)] text-[var(--text)]"
-              : "text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+              ? "bg-[var(--sidebar-accent-soft)] text-[var(--sidebar-accent)] font-semibold"
+              : "text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-surface-hover)] hover:text-[var(--sidebar-text)]"
           )}
         >
-          {active && (
-            <span
-              aria-hidden
-              className="absolute start-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-[var(--accent)]"
-            />
-          )}
           <Icon
             className={cn(
               "h-[18px] w-[18px] shrink-0 transition-colors duration-200",
-              active ? "text-[var(--accent)]" : "text-[var(--subtle)] group-hover:text-[var(--text)]"
+              active ? "text-[var(--sidebar-accent)]" : "text-[var(--sidebar-muted)] group-hover:text-[var(--sidebar-text)]"
             )}
             aria-hidden
           />
@@ -243,37 +237,42 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
 
   const renderContent = (rail: boolean, inDrawer: boolean) => (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Brand row: drawer only — on md+ the brand lives in the top bar island */}
-      {inDrawer && (
-        <div className="flex h-[61px] shrink-0 items-center justify-between border-b border-[var(--line)] px-4">
-          <Logo to="/dashboard" theme={theme === "dark" ? "dark" : "light"} />
+      {/* Brand row inside the coloured frame (compact monogram on the rail) */}
+      <div
+        className={cn(
+          "flex h-16 shrink-0 items-center",
+          inDrawer ? "justify-between border-b border-[var(--sidebar-border)] px-4" : rail ? "justify-center" : "px-4"
+        )}
+      >
+        <Logo to="/dashboard" theme="dark" compact={rail} />
+        {inDrawer && (
           <button
             type="button"
             onClick={onCloseMobile}
             className={cn(
-              "grid h-8 w-8 place-items-center rounded-xl border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)] cursor-pointer",
+              "grid h-8 w-8 place-items-center rounded-lg border border-[var(--sidebar-border)] bg-[var(--sidebar-surface)] text-[var(--sidebar-muted)] transition hover:border-[var(--sidebar-text)] hover:text-[var(--sidebar-text)] cursor-pointer",
               FOCUS
             )}
             aria-label={t("close")}
           >
             <X className="h-4 w-4" aria-hidden />
           </button>
-        </div>
-      )}
+        )}
+      </div>
 
-      <div className={cn("sidebar-scrollbar flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto py-4", rail ? "px-2" : "px-3")}>
+      <div className={cn("sidebar-scrollbar sidebar-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto py-4", rail ? "px-2" : "px-3")}>
         {/* Balance + monthly limit */}
         {!rail && (
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-3.5">
+          <div className="rounded-xl border border-[var(--sidebar-border)] bg-[var(--sidebar-surface)] p-3.5 text-[var(--sidebar-text)]">
             <div className="flex items-center justify-between">
-              <span className="eyebrow !text-[10px] !tracking-[0.18em]">{t("balance_main")}</span>
-              <span className="text-[10px] font-semibold text-[var(--muted)]">{currency}</span>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--sidebar-muted)]">{t("balance_main")}</span>
+              <span className="text-[10px] font-semibold text-[var(--sidebar-muted)]">{currency}</span>
             </div>
-            <p className="tabular mt-1.5 text-lg font-semibold tracking-tight text-[var(--text)]">
+            <p className="tabular mt-1.5 text-lg font-semibold tracking-tight text-[var(--sidebar-text)]">
               {money(wallet?.balance ?? 0)}
             </p>
-            <ProgressBar value={budgetRatio} label={t("monthly_limit")} className="mt-3" />
-            <p className="tabular mt-1.5 truncate text-[10px] text-[var(--muted)]">
+            <ProgressBar value={budgetRatio} label={t("monthly_limit")} className="mt-3 !bg-[var(--sidebar-surface-hover)] !ring-[var(--sidebar-border)]" />
+            <p className="tabular mt-1.5 truncate text-[10px] text-[var(--sidebar-muted)]">
               {money(monthlySpent)} {t("limit_spent_of")} {money(monthlyBudget)}
             </p>
           </div>
@@ -287,22 +286,22 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
           onClick={handleQuickAddExpense}
           aria-label={rail ? t("mode_expense") : undefined}
           title={rail ? t("mode_expense") : undefined}
-          className={cn("rounded-xl", rail && "mx-auto")}
+          className={cn("rounded-lg !bg-[var(--frame-active-bg)] !text-[var(--frame-active-ink)]", rail && "mx-auto")}
         >
           <Plus className="h-4 w-4" aria-hidden />
           {!rail && <span>{t("mode_expense")}</span>}
         </Button>
 
-        <nav aria-label={t("nav_section_main")} className="flex flex-col gap-5">
+        <nav aria-label={t("nav_section_main")} className="sidebar-nav flex flex-col gap-5">
           <div>
-            {!rail && <p className="eyebrow mb-2 px-3">{t("nav_section_main")}</p>}
+            {!rail && <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--sidebar-muted)]">{t("nav_section_main")}</p>}
             <ul className="space-y-1">{mainNavItems.map((item) => renderNavItem(item, rail))}</ul>
           </div>
 
-          {rail && <span aria-hidden className="mx-auto h-px w-6 bg-[var(--line)]" />}
+          {rail && <span aria-hidden className="mx-auto h-px w-6 bg-[var(--sidebar-border)]" />}
 
           <div>
-            {!rail && <p className="eyebrow mb-2 px-3">{t("nav_section_manage")}</p>}
+            {!rail && <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--sidebar-muted)]">{t("nav_section_manage")}</p>}
             <ul className="space-y-1">{secondaryNavItems.map((item) => renderNavItem(item, rail))}</ul>
           </div>
         </nav>
@@ -311,7 +310,7 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
       {/* Footer: sync, preferences, account */}
       <div
         className={cn(
-          "shrink-0 space-y-3 border-t border-[var(--line)] py-3",
+          "sidebar-footer shrink-0 space-y-3 border-t border-[var(--sidebar-border)] py-3",
           rail ? "px-2" : "px-3",
           inDrawer && "pb-[max(env(safe-area-inset-bottom),0.75rem)]"
         )}
@@ -320,7 +319,7 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
           <button
             type="button"
             onClick={handleOpenSyncCenter}
-            className={cn("cursor-pointer rounded-full", FOCUS)}
+            className={cn("cursor-pointer rounded-lg", FOCUS)}
             aria-haspopup="dialog"
           >
             <SyncStatusBadge compact={rail} interactive={false} />
@@ -344,7 +343,7 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
               value={language}
               onChange={setLanguage}
               label={t("nav_language")}
-              className="flex-1"
+              className="flex-1 !border-[var(--sidebar-border)] !bg-[var(--sidebar-surface)] [&_[role=tab]]:text-[var(--sidebar-muted)] [&_[role=tab][aria-selected=true]]:!bg-[var(--sidebar-accent-soft)] [&_[role=tab][aria-selected=true]]:!text-[var(--sidebar-accent)] [&_[role=tab][aria-selected=true]]:!border-[var(--sidebar-border)]"
             />
           )}
           <button
@@ -360,22 +359,22 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
 
         <div
           className={cn(
-            "flex items-center gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-1.5",
+            "flex items-center gap-2 rounded-xl border border-[var(--sidebar-border)] bg-[var(--sidebar-surface)] p-1.5",
             rail && "flex-col"
           )}
         >
           <Link
             to="/profile"
             onClick={(e) => handleNavClick(e, "/profile")}
-            className={cn("flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-0.5", FOCUS)}
+            className={cn("flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-0.5", FOCUS)}
             aria-label={rail ? t("nav_profile") : undefined}
             title={rail ? displayName : undefined}
           >
-            <Avatar name={displayName} size={32} />
+            <Avatar name={displayName} size={32} className="!border-[var(--sidebar-border)] !bg-[var(--sidebar-surface-hover)] !text-[var(--sidebar-text)]" />
             {!rail && (
               <span className="min-w-0">
-                <span className="block truncate text-xs font-semibold text-[var(--text)]">{displayName}</span>
-                <span className="block truncate text-[10px] text-[var(--muted)]">{user?.email || t("nav_profile")}</span>
+                <span className="block truncate text-xs font-semibold text-[var(--sidebar-text)]">{displayName}</span>
+                <span className="block truncate text-[10px] text-[var(--sidebar-muted)]">{user?.email || t("nav_profile")}</span>
               </span>
             )}
           </Link>
@@ -383,7 +382,7 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
             type="button"
             onClick={logout}
             className={cn(
-              "grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--negative-15)] hover:text-[var(--negative)] cursor-pointer",
+              "grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[var(--sidebar-muted)] transition-colors hover:bg-[var(--sidebar-surface-hover)] hover:text-[var(--sidebar-text)] cursor-pointer",
               FOCUS
             )}
             aria-label={t("nav_logout")}
@@ -404,35 +403,34 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
         ref={backdropRef}
         onClick={onCollapse}
         className={cn(
-          "fixed inset-0 z-[var(--z-header)] hidden bg-black/10 transition-opacity duration-300 md:block",
+          "fixed inset-0 hidden bg-black/10 transition-opacity duration-300 md:block",
           EASE,
-          collapsed ? "pointer-events-none opacity-0" : "opacity-100"
+          collapsed ? "pointer-events-none z-[var(--z-header)] opacity-0" : "z-[var(--z-sidebar)] opacity-100"
         )}
       />
 
-      {/* Desktop / tablet: detached island below the top bar (top bar: 1rem inset + 3.75rem pill, then a 0.75rem gap).
-          <main> only reserves the rail width, so expanding overlays the content instead of pushing it. */}
+      {/* Desktop / tablet: start-edge rail flush inside the coloured Wefha frame (Layout reserves the rail width).
+          Expanding overlays the canvas with the same frame colour. */}
       <aside
         ref={asideRef}
         aria-label="Navigation"
+        style={{ background: collapsed ? "transparent" : "var(--sidebar-bg)" }}
         className={cn(
-          "fixed bottom-4 start-4 top-[calc(env(safe-area-inset-top)+5.5rem)] z-[var(--z-header)] hidden md:block",
-          "rounded-2xl border border-[var(--line)]",
+          "sidebar-aside fixed bottom-2.5 start-2.5 top-2.5 hidden md:block lg:bottom-3 lg:start-3 lg:top-3",
+          "rounded-[18px] text-[var(--sidebar-text)]",
           "transition-[width,box-shadow,background-color] duration-300",
           EASE,
-          collapsed
-            ? "w-[4.5rem] bg-[var(--surface)] shadow-none"
-            : "w-60 bg-[var(--surface)]/95 backdrop-blur-xl shadow-2xl"
+          collapsed ? "z-[var(--z-header)] w-[4rem]" : "z-[var(--z-sidebar)] w-60 shadow-[var(--shadow-elevated)]"
         )}
       >
-        <div className="h-full overflow-hidden rounded-2xl">{renderContent(collapsed, false)}</div>
+        <div className="h-full overflow-hidden rounded-[18px]">{renderContent(collapsed, false)}</div>
 
         {/* Edge toggle: chevron badge centred on the outer border */}
         <button
           type="button"
           onClick={onToggle}
           className={cn(
-            "absolute -end-3.5 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] shadow-md transition-[color,border-color,scale] duration-200 hover:scale-110 hover:border-[var(--accent)] hover:text-[var(--text)] cursor-pointer",
+            "absolute -end-3.5 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--muted)] transition-[color,border-color,background-color] duration-200 hover:border-[var(--accent)] hover:text-[var(--text)] cursor-pointer",
             FOCUS
           )}
           aria-label={collapsed ? t("nav_expand") : t("nav_collapse")}
@@ -454,7 +452,7 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
       >
         <div
           className={cn(
-            "absolute inset-0 bg-black/70 backdrop-blur-md transition-opacity duration-300",
+            "absolute inset-0 bg-black/60 transition-opacity duration-300",
             EASE,
             mobileOpen ? "opacity-100" : "opacity-0"
           )}
@@ -468,9 +466,12 @@ export default function Sidebar({ collapsed, onToggle, onCollapse, mobileOpen, o
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
-          style={dragX ? { transform: `translateX(${dragX}px)`, transition: "none" } : undefined}
+          style={{
+            background: "var(--sidebar-bg)",
+            ...(dragX ? { transform: `translateX(${dragX}px)`, transition: "none" } : undefined),
+          }}
           className={cn(
-            "absolute inset-y-0 start-0 touch-pan-y w-[18rem] max-w-[85vw] overflow-hidden rounded-e-[28px] border-e border-[var(--line-strong)] bg-[var(--surface-1)] pt-[env(safe-area-inset-top)] text-[var(--text)] shadow-2xl",
+            "absolute inset-y-0 start-0 touch-pan-y w-[18rem] max-w-[85vw] overflow-hidden rounded-e-[18px] border-e border-[var(--sidebar-border)] pt-[env(safe-area-inset-top)] text-[var(--sidebar-text)] shadow-[var(--shadow-elevated)]",
             "transition-transform duration-300",
             EASE,
             mobileOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full"

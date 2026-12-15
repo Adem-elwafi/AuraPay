@@ -34,7 +34,7 @@ interface NavEntry {
 
 const FOCUS = "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
 const TAB = cn(
-  "relative flex min-h-[44px] flex-1 flex-col items-center justify-center rounded-xl py-1 transition-colors duration-200 cursor-pointer select-none",
+  "relative flex min-h-[44px] flex-1 flex-col items-center justify-center rounded-lg py-1 transition-colors duration-200 cursor-pointer select-none",
   FOCUS
 );
 const tabColor = (active: boolean) =>
@@ -43,7 +43,7 @@ const tabColor = (active: boolean) =>
 function TabContent({ label, icon: Icon, active }: Omit<NavEntry, "to"> & { active: boolean }) {
   return (
     <>
-      {active && <span aria-hidden className="absolute -top-2 h-[3px] w-6 rounded-full bg-[var(--accent)]" />}
+      {active && <span aria-hidden className="absolute -top-2 h-[2px] w-6 rounded-full bg-[var(--accent)]" />}
       <Icon className="h-5 w-5 mb-1" aria-hidden />
       <span className="text-[10px] tracking-tight truncate max-w-[64px]">{label}</span>
     </>
@@ -100,7 +100,7 @@ export default function BottomNav({ onQuickAction }: BottomNavProps) {
     <>
       <nav
         aria-label={tr("nav_mobile", { fr: "Navigation mobile", en: "Mobile navigation", ar: "التنقل" })}
-        className="md:hidden fixed bottom-0 inset-x-0 z-[var(--z-bottomnav)] bg-[var(--surface)]/95 backdrop-blur-md border-t border-[var(--line)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-[var(--z-bottomnav)] border-t border-[var(--line)] bg-[var(--surface)]"
         style={{
           paddingBottom: "max(env(safe-area-inset-bottom), 0.75rem)",
         }}
@@ -124,9 +124,9 @@ export default function BottomNav({ onQuickAction }: BottomNavProps) {
                 }
               }}
               aria-label={tr("nav_quick_action", { fr: "Action rapide : dépense ou entrée", en: "Quick action: expense or income", ar: "إجراء سريع: مصروف أو دخل" })}
-              className="group relative flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent)] text-[var(--accent-ink)] shadow-sm ring-4 ring-[var(--surface)] hover:brightness-110 active:scale-95 transition-all duration-200 cursor-pointer"
+              className="group relative flex h-12 w-12 items-center justify-center rounded-xl border-[3px] border-[var(--surface)] bg-[var(--accent)] text-[var(--accent-ink)] transition-[transform,background-color] duration-200 hover:bg-[var(--accent-strong)] active:scale-95 cursor-pointer"
             >
-              <Plus className="h-5 w-5 transition-transform duration-200 group-hover:rotate-90" aria-hidden />
+              <Plus className="h-5 w-5" aria-hidden />
             </button>
             <span className="text-[10px] font-semibold text-[var(--text)] mt-1 tracking-tight">
               {tr("nav_new", { fr: "Nouveau", en: "New", ar: "جديد" })}
@@ -147,7 +147,7 @@ export default function BottomNav({ onQuickAction }: BottomNavProps) {
         </div>
       </nav>
 
-      {/* Outside <nav>: its backdrop blur would trap the sheet's fixed positioning */}
+      {/* Outside <nav> so the sheet's fixed positioning is never trapped */}
       <BottomSheet isOpen={moreOpen} onClose={() => setMoreOpen(false)} title={moreLabel}>
         <ul className="grid grid-cols-2 gap-3">
           {moreItems.map(({ to, label, icon: Icon }) => {
@@ -163,7 +163,7 @@ export default function BottomNav({ onQuickAction }: BottomNavProps) {
                   }}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex min-h-[72px] flex-col items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-center text-xs font-semibold transition-colors",
+                    "flex min-h-[72px] flex-col items-center justify-center gap-2 rounded-xl border px-3 py-3 text-center text-xs font-semibold transition-colors",
                     FOCUS,
                     active
                       ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"

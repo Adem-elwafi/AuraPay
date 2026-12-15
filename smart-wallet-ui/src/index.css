@@ -1,120 +1,185 @@
-@import url("https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Playfair+Display:wght@700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap");
 @import "tailwindcss";
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *, [data-theme=gold], [data-theme=gold] *));
 
 /* ------------------------------------------------------------------
-   Design tokens — Crisp White & Emerald Luxe (default, emerald & light)
-   and Cyber Obsidian & Luxury Emerald (dark & gold)
+   Design tokens - Vaultis v4 (FinBank flat cards + Wefha framed hub)
+   One flat accent, 1px hairlines, shadows only on overlays.
    ------------------------------------------------------------------ */
 
-/* Default & White Mode: Crisp White & Emerald Luxe */
+/* Light */
 :root,
 [data-theme="emerald"],
 [data-theme="light"] {
-  --accent: #047857;
-  --accent-light: #34d399;
-  --accent-strong: #065f46;
-  --accent-ink: #ffffff;
-  --accent-soft: #ecfdf5;
-  --accent-text: #047857;
-  --accent-10: rgba(4, 120, 87, 0.1);
-  --accent-15: rgba(4, 120, 87, 0.15);
-  --accent-20: rgba(4, 120, 87, 0.2);
-  --accent-25: rgba(4, 120, 87, 0.25);
-  --accent-30: rgba(4, 120, 87, 0.3);
-  --accent-40: rgba(4, 120, 87, 0.4);
-  --aura-1: rgba(16, 185, 129, 0.15);
-  --aura-2: rgba(52, 211, 153, 0.08);
+  /* Outer hub frame (Wefha) */
+  --frame-bg: #155263;
+  --frame-surface: rgba(255, 255, 255, 0.1);
+  --frame-surface-hover: rgba(255, 255, 255, 0.16);
+  --frame-border: rgba(255, 255, 255, 0.14);
+  --frame-text: #f3f8f9;
+  --frame-muted: rgba(243, 248, 249, 0.72);
+  --frame-active-bg: #ffffff;
+  --frame-active-ink: #155263;
 
-  --bg: #f8fafc;
-  --bg-2: #f1f5f9;
+  /* Canvas & surfaces */
+  --bg: #eef2f5;
+  --bg-2: #e5ebf0;
   --surface: #ffffff;
-  --surface-1: #ffffff; /* opaque sheet / modal surface (BottomSheet, reset modal, PWA banner) */
-  --surface-2: #f1f5f9;
-  --surface-overlay: #ffffff; /* command palette, sync drawer */
-  --surface-3: #e2e8f0;
+  --surface-1: #ffffff;
+  --surface-2: #f4f7f9;
+  --surface-3: #e8eef2;
+  --surface-overlay: #ffffff;
+  --control-bg: #f1f5f7;
+  --control-border: rgba(15, 23, 42, 0.11);
+
+  /* Borders & shadows */
   --line: rgba(15, 23, 42, 0.09);
   --line-strong: rgba(15, 23, 42, 0.16);
-
-  --text: #0f172a;
-  --muted: #475569;
-  --subtle: #5a687a;
-
-  --fg: #0f172a;
   --border: rgba(15, 23, 42, 0.09);
+  --shadow-card: none;
+  --shadow-glow: none;
+  --shadow-elevated: 0 20px 44px -16px rgba(15, 31, 38, 0.24), 0 0 0 1px rgba(15, 31, 38, 0.08);
 
-  --positive: #047857;
+  /* Text */
+  --text: #0f1f26;
+  --fg: #0f1f26;
+  --text-secondary: #334852;
+  --muted: #5d727c;
+  --subtle: #83969f;
+
+  /* Single accent */
+  --accent: #155263;
+  --accent-light: #1e6b80;
+  --accent-strong: #114351;
+  --accent-ink: #ffffff;
+  --accent-text: #155263;
+  --accent-soft: rgba(21, 82, 99, 0.09);
+  --accent-10: rgba(21, 82, 99, 0.1);
+  --accent-15: rgba(21, 82, 99, 0.15);
+  --accent-20: rgba(21, 82, 99, 0.2);
+  --accent-25: rgba(21, 82, 99, 0.25);
+  --accent-30: rgba(21, 82, 99, 0.3);
+  --accent-40: rgba(21, 82, 99, 0.4);
+
+  /* Card & semantic status */
+  --card-bg: #155263;
+  --card-back: #8ca8b0;
+  --card-ink: #ffffff;
+  --card-grad: #155263;
+  --positive: #0f766e;
+  --positive-soft: rgba(15, 118, 110, 0.1);
   --negative: #be123c;
+  --negative-soft: rgba(190, 18, 60, 0.1);
   --negative-15: rgba(190, 18, 60, 0.1);
   --danger: #be123c;
+  --warning: #b45309;
+  --warning-soft: rgba(180, 83, 9, 0.1);
+  --info: #1d4ed8;
+  --info-soft: rgba(29, 78, 216, 0.1);
+  --glass-bg: rgba(255, 255, 255, 0.96);
+  --glass-blur: none;
+  --aura-1: transparent;
+  --aura-2: transparent;
 
-  --card-grad: linear-gradient(135deg, #064e3b 0%, #065f46 45%, #047857 75%, #022c22 100%);
-  --card-ink: #ffffff;
-
-  --glass-bg: rgba(255, 255, 255, 0.85);
-  --glass-blur: blur(16px);
-  --shadow-glow: 0 10px 30px -10px rgba(16, 185, 129, 0.2);
+  /* Sidebar aliases -> frame */
+  --sidebar-bg: var(--frame-bg);
+  --sidebar-surface: var(--frame-surface);
+  --sidebar-surface-hover: var(--frame-surface-hover);
+  --sidebar-border: var(--frame-border);
+  --sidebar-text: var(--frame-text);
+  --sidebar-muted: var(--frame-muted);
+  --sidebar-accent: var(--frame-active-ink);
+  --sidebar-accent-soft: var(--frame-active-bg);
 }
 
-/* Dark Mode: Luxury Obsidian & Radiant Emerald Banking Palette */
+/* Dark */
 [data-theme="dark"],
 [data-theme="gold"] {
-  --accent: #10b981;
-  --accent-light: #34d399;
-  --accent-strong: #059669;
-  --accent-ink: #022c22;
-  --accent-soft: rgba(16, 185, 129, 0.12);
-  --accent-text: #10b981;
-  --accent-10: rgba(16, 185, 129, 0.1);
-  --accent-15: rgba(16, 185, 129, 0.15);
-  --accent-20: rgba(16, 185, 129, 0.2);
-  --accent-25: rgba(16, 185, 129, 0.25);
-  --accent-30: rgba(16, 185, 129, 0.3);
-  --accent-40: rgba(16, 185, 129, 0.4);
-  --aura-1: rgba(16, 185, 129, 0.08);
-  --aura-2: rgba(52, 211, 153, 0.05);
+  --frame-bg: #0f1620;
+  --frame-surface: rgba(255, 255, 255, 0.06);
+  --frame-surface-hover: rgba(255, 255, 255, 0.11);
+  --frame-border: rgba(255, 255, 255, 0.08);
+  --frame-text: #eef3f6;
+  --frame-muted: rgba(238, 243, 246, 0.62);
+  --frame-active-bg: #266b7e;
+  --frame-active-ink: #ffffff;
 
-  --bg: #090b0a;
-  --bg-2: #0d100e;
-  --surface: #111513;
-  --surface-1: #141916; /* between --surface and --surface-2, always opaque */
-  --surface-2: #171d1a;
-  --surface-overlay: #141916;
-  --surface-3: #1e2622;
+  --bg: #0a0d12;
+  --bg-2: #0f141c;
+  --surface: #12171f;
+  --surface-1: #151b24;
+  --surface-2: #171e28;
+  --surface-overlay: #18202b;
+  --surface-3: #1f2835;
+  --control-bg: #0c1016;
+  --control-border: rgba(255, 255, 255, 0.1);
+
   --line: rgba(255, 255, 255, 0.08);
   --line-strong: rgba(255, 255, 255, 0.15);
-
-  --text: #f8fafc;
-  --muted: #9caaa3;
-  --subtle: #82928a;
-
-  --fg: #f8fafc;
   --border: rgba(255, 255, 255, 0.08);
+  --shadow-card: none;
+  --shadow-glow: none;
+  --shadow-elevated: 0 24px 54px -16px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08);
 
-  --positive: #10b981;
+  --text: #f1f5f7;
+  --fg: #f1f5f7;
+  --text-secondary: #cbd5dc;
+  --muted: #8b9aa4;
+  --subtle: #64737e;
+
+  --accent: #3b8ea5;
+  --accent-light: #6ec2d8;
+  --accent-strong: #2d7387;
+  --accent-ink: #071317;
+  --accent-text: #6ec2d8;
+  --accent-soft: rgba(59, 142, 165, 0.14);
+  --accent-10: rgba(59, 142, 165, 0.1);
+  --accent-15: rgba(59, 142, 165, 0.15);
+  --accent-20: rgba(59, 142, 165, 0.2);
+  --accent-25: rgba(59, 142, 165, 0.25);
+  --accent-30: rgba(59, 142, 165, 0.3);
+  --accent-40: rgba(59, 142, 165, 0.4);
+
+  --card-bg: #173b47;
+  --card-back: #244b57;
+  --card-ink: #f4f8fa;
+  --card-grad: #173b47;
+  --positive: #34d399;
+  --positive-soft: rgba(52, 211, 153, 0.12);
   --negative: #fb7185;
+  --negative-soft: rgba(251, 113, 133, 0.12);
   --negative-15: rgba(251, 113, 133, 0.12);
   --danger: #fb7185;
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --info: #60a5fa;
+  --info-soft: rgba(96, 165, 250, 0.14);
+  --glass-bg: rgba(18, 23, 31, 0.96);
+  --glass-blur: none;
+  --aura-1: transparent;
+  --aura-2: transparent;
 
-  --card-grad: linear-gradient(135deg, #10b981 0%, #059669 40%, #047857 70%, #064e3b 100%);
-  --card-ink: #ffffff;
-
-  --glass-bg: rgba(13, 22, 18, 0.85);
-  --glass-blur: blur(20px);
-  --shadow-glow: 0 0 35px -5px rgba(16, 185, 129, 0.35);
+  --sidebar-bg: var(--frame-bg);
+  --sidebar-surface: var(--frame-surface);
+  --sidebar-surface-hover: var(--frame-surface-hover);
+  --sidebar-border: var(--frame-border);
+  --sidebar-text: var(--frame-text);
+  --sidebar-muted: var(--frame-muted);
+  --sidebar-accent: var(--frame-active-ink);
+  --sidebar-accent-soft: var(--frame-active-bg);
 }
 
-/* Single z-index scale (header < bottom nav < PWA banner < sheet < modal < toast) */
+/* Single z-index scale (header < sidebar overlay < bottom nav < PWA banner < sheet < modal < toast) */
 :root {
   --z-header: 40;
+  --z-sidebar: 44;
   --z-bottomnav: 45;
   --z-banner: 48;
   --z-sheet: 50;
   --z-modal: 60;
   --z-toast: 70;
 }
-
 @theme {
   --color-brand-bg: var(--bg);
   --color-brand-surface: var(--surface);
@@ -125,8 +190,9 @@
   --color-brand-border: var(--line);
 
   --font-display: "Instrument Serif", "Playfair Display", Georgia, serif;
-  --font-ui: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-ui: "Inter", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Inter", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Plus Jakarta Sans", "IBM Plex Sans Arabic", "Inter", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", monospace;
 
   --radius-premium: 16px;
@@ -148,7 +214,7 @@ html[data-theme="gold"] {
 
 body {
   margin: 0;
-  min-height: 100vh;
+  min-height: 100dvh;
   font-family: var(--font-body);
   background: var(--bg);
   color: var(--text);
@@ -156,7 +222,14 @@ body {
 }
 
 #root {
-  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  text-wrap: balance;
 }
 
 /* Utilities -------------------------------------------------------- */
@@ -165,7 +238,11 @@ body {
 }
 
 .font-ui {
-  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-ui);
+}
+
+.font-heading {
+  font-family: var(--font-heading);
 }
 
 .tabular {
@@ -194,7 +271,7 @@ html[dir="rtl"] .tabular {
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--border);
-  box-shadow: 0 8px 30px 0 rgba(15, 23, 42, 0.08);
+  box-shadow: none;
 }
 
 .dashboard-grid {
@@ -309,7 +386,7 @@ body::-webkit-scrollbar-thumb {
 html::-webkit-scrollbar-thumb:hover,
 body::-webkit-scrollbar-thumb:hover {
   background: var(--accent);
-  box-shadow: 0 0 12px var(--accent-40);
+  
 }
 
 .sidebar-scrollbar,
@@ -339,7 +416,100 @@ body::-webkit-scrollbar-thumb:hover {
 .sidebar-scrollbar::-webkit-scrollbar-thumb:hover,
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: var(--accent);
-  box-shadow: 0 0 10px var(--accent-40);
+  
+}
+
+/* Short-viewport height adaptations (landscape mobile, 720p/620p laptops) */
+@media (max-height: 760px) {
+  .auth-shell {
+    padding-block: 0.75rem;
+  }
+
+  .auth-card {
+    min-height: min(540px, calc(100dvh - 1.5rem));
+  }
+
+  .auth-brand-panel {
+    padding: 1.5rem 1.75rem;
+  }
+
+  .auth-mascot-wrap {
+    margin-block: 0.5rem;
+    max-width: 150px;
+  }
+
+  .auth-form-panel {
+    padding: 1.5rem 2rem;
+  }
+
+  .auth-subtitle {
+    margin-bottom: 0.75rem;
+  }
+
+  .auth-divider {
+    margin-block: 0.75rem;
+  }
+
+  .hero-section {
+    padding-top: 5.5rem;
+  }
+
+  .hero-headline {
+    margin-top: 0.875rem;
+  }
+
+  .hero-subhead {
+    margin-top: 0.625rem;
+  }
+
+  .hero-cta {
+    margin-top: 1.125rem;
+  }
+
+  .hero-visual {
+    margin-top: 1.75rem;
+  }
+}
+
+@media (max-height: 680px) {
+  .auth-brand-panel {
+    padding: 1.125rem 1.5rem;
+  }
+
+  .auth-mascot-wrap {
+    max-width: 118px;
+    margin-block: 0.375rem;
+  }
+
+  .auth-form-panel {
+    padding: 1rem 1.5rem;
+  }
+
+  .auth-legal-note {
+    margin-top: 0.625rem;
+  }
+
+  .sidebar-aside {
+    top: calc(env(safe-area-inset-top) + 4.85rem);
+    bottom: 0.625rem;
+  }
+
+  .sidebar-scroll {
+    gap: 0.75rem;
+    padding-block: 0.625rem;
+  }
+
+  .sidebar-nav {
+    gap: 0.75rem;
+  }
+
+  .sidebar-footer {
+    padding-block: 0.5rem;
+  }
+
+  .sidebar-footer > * + * {
+    margin-top: 0.5rem;
+  }
 }
 
 /* Normalize browser autofill in both Light & Dark themes */
@@ -354,5 +524,3 @@ select:-webkit-autofill {
   transition: background-color 5000s ease-in-out 0s;
   caret-color: var(--text);
 }
-
-

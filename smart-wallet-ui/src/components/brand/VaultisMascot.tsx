@@ -8,10 +8,10 @@ export default function VaultisMascot({ className = '', greeting = 'Bonjour !' }
     <div className={`relative flex flex-col items-center select-none ${className}`}>
       {/* Speech Bubble */}
       {greeting && (
-        <div className="mascot-speech-bubble absolute -top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/95 text-emerald-200 text-xs font-semibold shadow-xl border border-emerald-500/30 whitespace-nowrap backdrop-blur-md">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+        <div className="mascot-speech-bubble absolute -top-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-lg border border-[var(--line-strong)] bg-[var(--surface-overlay)] px-3 py-1.5 text-xs font-semibold text-[var(--text)]">
+          <span className="h-2 w-2 rounded-[2px] bg-[var(--accent)]" aria-hidden />
           <span>{greeting}</span>
-          <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-slate-900 rotate-45 border-r border-b border-emerald-500/30" />
+          <div className="absolute -bottom-[5px] left-1/2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 border-b border-r border-[var(--line-strong)] bg-[var(--surface-overlay)]" />
         </div>
       )}
 
@@ -19,7 +19,7 @@ export default function VaultisMascot({ className = '', greeting = 'Bonjour !' }
         viewBox="0 0 600 500"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className="w-full max-w-[420px] h-auto drop-shadow-xl overflow-visible"
+        className="h-auto w-full max-w-[420px] overflow-visible"
         aria-label="Mascotte Vaultis"
       >
         <style>
@@ -122,59 +122,30 @@ export default function VaultisMascot({ className = '', greeting = 'Bonjour !' }
         </style>
 
         <defs>
-          {/* Card Body Gold Gradients */}
-          <linearGradient id="vaultisGold" x1="160" y1="130" x2="440" y2="350" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FFF275" />
-            <stop offset="28%" stopColor="#FDD835" />
-            <stop offset="68%" stopColor="#F59E0B" />
-            <stop offset="100%" stopColor="#D97706" />
-          </linearGradient>
-
-          <linearGradient id="goldGloss" x1="160" y1="130" x2="380" y2="320" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.6" />
-            <stop offset="35%" stopColor="#FFFFFF" stopOpacity="0.12" />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-          </linearGradient>
-
-          <linearGradient id="chipGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#FFE082" />
-            <stop offset="45%" stopColor="#FFD54F" />
-            <stop offset="100%" stopColor="#C57C00" />
-          </linearGradient>
-
-          <linearGradient id="leatherBoot" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#8D4925" />
-            <stop offset="50%" stopColor="#6C3413" />
-            <stop offset="100%" stopColor="#4A2108" />
-          </linearGradient>
-
-          <linearGradient id="shadowFloor" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="rgba(8, 28, 18, 0.55)" />
-            <stop offset="100%" stopColor="rgba(8, 28, 18, 0)" />
-          </linearGradient>
-
           <filter id="softBlur" x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur in="SourceGraphic" stdDeviation="5" />
           </filter>
         </defs>
 
         {/* 1. FLOOR CONTACT SHADOW */}
-        <ellipse cx="300" cy="452" rx="135" ry="17" fill="url(#shadowFloor)" filter="url(#softBlur)" />
-        <ellipse cx="250" cy="448" rx="34" ry="8" fill="rgba(6, 22, 14, 0.45)" filter="url(#softBlur)" />
-        <ellipse cx="350" cy="448" rx="34" ry="8" fill="rgba(6, 22, 14, 0.45)" filter="url(#softBlur)" />
+        <ellipse cx="300" cy="452" rx="135" ry="17" fill="rgba(0, 0, 0, 0.18)" filter="url(#softBlur)" />
+        <ellipse cx="250" cy="448" rx="34" ry="8" fill="rgba(0, 0, 0, 0.2)" filter="url(#softBlur)" />
+        <ellipse cx="350" cy="448" rx="34" ry="8" fill="rgba(0, 0, 0, 0.2)" filter="url(#softBlur)" />
 
         {/* 2. CARTOON LEGS */}
         {/* Left Leg */}
         <path
           d="M 252 330 C 252 355 248 385 246 414"
-          stroke="#0F172A"
+          stroke="var(--frame-text, #ffffff)"
+          strokeOpacity="0.85"
           strokeWidth="11"
           strokeLinecap="round"
         />
         {/* Right Leg */}
         <path
           d="M 348 330 C 348 355 352 385 354 414"
-          stroke="#0F172A"
+          stroke="var(--frame-text, #ffffff)"
+          strokeOpacity="0.85"
           strokeWidth="11"
           strokeLinecap="round"
         />
@@ -187,7 +158,7 @@ export default function VaultisMascot({ className = '', greeting = 'Bonjour !' }
           {/* Main Leather Shoe */}
           <path
             d="M 235 415 C 220 419 210 427 210 435 C 210 442 225 444 265 444 C 274 444 278 438 274 429 C 270 420 255 415 245 415 Z"
-            fill="url(#leatherBoot)"
+            fill="var(--card-back)"
           />
           {/* White Sole */}
           <path
@@ -214,7 +185,7 @@ export default function VaultisMascot({ className = '', greeting = 'Bonjour !' }
           {/* Main Leather Shoe */}
           <path
             d="M 365 415 C 380 419 390 427 390 435 C 390 442 375 444 335 444 C 326 444 322 438 326 429 C 330 420 345 415 355 415 Z"
-            fill="url(#leatherBoot)"
+            fill="var(--card-back)"
           />
           {/* White Sole */}
           <path
@@ -239,23 +210,23 @@ export default function VaultisMascot({ className = '', greeting = 'Bonjour !' }
           {/* Motion trails near elbow */}
           <path
             d="M 124 238 C 118 248 118 262 126 272"
-            stroke="#F59E0B"
+            stroke="var(--frame-text, #ffffff)"
             strokeWidth="3"
             strokeLinecap="round"
-            opacity="0.8"
+            opacity="0.5"
           />
           <path
             d="M 112 244 C 106 252 106 260 114 268"
-            stroke="#FBBF24"
+            stroke="var(--frame-text, #ffffff)"
             strokeWidth="2.5"
             strokeLinecap="round"
-            opacity="0.6"
+            opacity="0.35"
           />
 
           {/* Arm bent at elbow */}
           <path
             d="M 172 232 C 145 238 128 250 134 268 C 140 282 158 280 174 274"
-            stroke="#B45309"
+            stroke="var(--frame-text, #ffffff)"
             strokeWidth="15"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -263,7 +234,7 @@ export default function VaultisMascot({ className = '', greeting = 'Bonjour !' }
           />
           <path
             d="M 172 232 C 145 238 128 250 134 268 C 140 282 158 280 174 274"
-            stroke="#F59E0B"
+            stroke="var(--card-back)"
             strokeWidth="11"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -275,80 +246,44 @@ export default function VaultisMascot({ className = '', greeting = 'Bonjour !' }
           <path d="M 166 268 C 168 274 172 278 178 278" stroke="#CBD5E1" strokeWidth="2" strokeLinecap="round" fill="none" />
         </g>
 
-        {/* 5. GOLDEN CARD BODY */}
-        <g id="golden-card-body">
-          {/* Bevel Shadow */}
-          <rect
-            x="168"
-            y="142"
-            width="264"
-            height="192"
-            rx="26"
-            fill="#92400E"
-          />
-
-          {/* Main Metallic Card Rect */}
+        {/* 5. FLAT BRAND CARD BODY (FinBank teal-slate, overlapping rear silhouette) */}
+        <g id="brand-card-body">
+          <rect x="182" y="152" width="260" height="188" rx="24" fill="var(--card-back)" fillOpacity="0.55" />
           <rect
             x="170"
             y="140"
             width="260"
             height="188"
             rx="24"
-            fill="url(#vaultisGold)"
-            stroke="#F59E0B"
-            strokeWidth="3.5"
+            fill="var(--card-bg)"
+            stroke="var(--frame-text, #ffffff)"
+            strokeOpacity="0.7"
+            strokeWidth="2.5"
           />
 
-          {/* Inner Gloss Rim */}
-          <rect
-            x="174"
-            y="144"
-            width="252"
-            height="180"
-            rx="20"
-            fill="url(#goldGloss)"
-            stroke="rgba(255, 255, 255, 0.45)"
-            strokeWidth="1.8"
-          />
-
-          {/* EMV Microchip */}
           <g id="emv-chip" transform="translate(192, 196)">
-            {/* Chip Base */}
-            <rect x="0" y="0" width="46" height="38" rx="7" fill="url(#chipGrad)" stroke="#92400E" strokeWidth="1.6" />
-            {/* Circuit Lines */}
+            <rect x="0" y="0" width="46" height="38" rx="7" fill="var(--card-back)" stroke="var(--card-ink)" strokeOpacity="0.5" strokeWidth="1.4" />
             <path
               d="M 15 0 V 38 M 31 0 V 38 M 0 19 H 46 M 15 12 H 31 M 15 26 H 31"
-              stroke="#78350F"
+              stroke="var(--card-bg)"
+              strokeOpacity="0.55"
               strokeWidth="1.4"
               strokeLinecap="round"
             />
-            {/* Center Chip Contact Pad */}
-            <rect x="18" y="14" width="10" height="10" rx="2" fill="#FFE082" stroke="#78350F" strokeWidth="1" />
           </g>
 
-          {/* Contactless Waves */}
-          <g transform="translate(244, 206)" stroke="#B45309" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.8">
-            <path d="M 0 4 C 3 9 3 13 0 18" />
-            <path d="M 5 0 C 10 8 10 18 5 26" />
-            <path d="M 10 -4 C 17 6 17 26 10 34" />
+          <g id="network-mark" transform="translate(372, 288)" fill="var(--card-ink)">
+            <rect x="0" y="0" width="22" height="22" rx="4" fillOpacity="0.55" />
+            <rect x="14" y="8" width="22" height="22" rx="4" fillOpacity="0.85" />
           </g>
 
-          {/* Mastercard Intersecting Circles */}
-          <g id="mastercard" transform="translate(372, 288)">
-            <circle cx="12" cy="14" r="15" fill="#EB001B" fillOpacity="0.88" />
-            <circle cx="28" cy="14" r="15" fill="#F79E1B" fillOpacity="0.88" />
-          </g>
-
-          {/* Vaultis Cloud branding text on card */}
-          <text x="398" y="172" textAnchor="end" fill="#78350F" fontSize="12" fontWeight="800" letterSpacing="1.8">
+          <text x="398" y="172" textAnchor="end" fill="var(--card-ink)" fontSize="12" fontWeight="800" letterSpacing="1.8">
             VAULTIS
           </text>
-          <text x="398" y="183" textAnchor="end" fill="#92400E" fontSize="8" fontWeight="700" letterSpacing="1">
+          <text x="398" y="183" textAnchor="end" fill="var(--card-ink)" fillOpacity="0.7" fontSize="8" fontWeight="700" letterSpacing="1">
             ELITE
           </text>
-
-          {/* Card Number Emboss */}
-          <text x="194" y="274" fill="#78350F" fontSize="12" fontWeight="700" letterSpacing="3">
+          <text x="194" y="274" fill="var(--card-ink)" fillOpacity="0.85" fontSize="12" fontWeight="700" letterSpacing="3">
             •••• 8820
           </text>
         </g>
@@ -358,14 +293,14 @@ export default function VaultisMascot({ className = '', greeting = 'Bonjour !' }
           {/* Eyebrows */}
           <path
             d="M 258 186 Q 274 176 288 185"
-            stroke="#451A03"
+            stroke="#0F172A"
             strokeWidth="4"
             strokeLinecap="round"
             fill="none"
           />
           <path
             d="M 312 185 Q 326 176 342 186"
-            stroke="#451A03"
+            stroke="#0F172A"
             strokeWidth="4"
             strokeLinecap="round"
             fill="none"
@@ -374,9 +309,9 @@ export default function VaultisMascot({ className = '', greeting = 'Bonjour !' }
           {/* Big White Cartoon Eyes with openEyes animation */}
           <g className="mascot-eyes">
             {/* Left Eye */}
-            <ellipse cx="274" cy="214" rx="20" ry="26" fill="#FFFFFF" stroke="#451A03" strokeWidth="3" />
+            <ellipse cx="274" cy="214" rx="20" ry="26" fill="#FFFFFF" stroke="#0F172A" strokeWidth="3" />
             {/* Right Eye */}
-            <ellipse cx="326" cy="214" rx="20" ry="26" fill="#FFFFFF" stroke="#451A03" strokeWidth="3" />
+            <ellipse cx="326" cy="214" rx="20" ry="26" fill="#FFFFFF" stroke="#0F172A" strokeWidth="3" />
 
             {/* Animated Pupils with lookAround animation */}
             <g className="mascot-pupils">
@@ -393,20 +328,20 @@ export default function VaultisMascot({ className = '', greeting = 'Bonjour !' }
           </g>
 
           {/* Rosy Cheeks */}
-          <ellipse cx="248" cy="238" rx="10" ry="7" fill="#F43F5E" opacity="0.38" />
-          <ellipse cx="352" cy="238" rx="10" ry="7" fill="#F43F5E" opacity="0.38" />
+          <ellipse cx="248" cy="238" rx="10" ry="7" fill="#FFFFFF" opacity="0.22" />
+          <ellipse cx="352" cy="238" rx="10" ry="7" fill="#FFFFFF" opacity="0.22" />
 
           {/* Smiling Mouth with openMouth animation */}
           <g className="mascot-mouth">
             {/* Mouth cavity */}
             <path
               d="M 274 246 C 274 246 284 274 300 274 C 316 274 326 246 326 246 Z"
-              fill="#451A03"
+              fill="#0F172A"
             />
             {/* Tongue */}
             <path
               d="M 288 266 C 293 258 307 258 312 266 C 307 274 293 274 288 266 Z"
-              fill="#FB7185"
+              fill="var(--card-back)"
             />
             {/* Top Teeth Row */}
             <path
@@ -416,14 +351,14 @@ export default function VaultisMascot({ className = '', greeting = 'Bonjour !' }
             {/* Main Lip Outline with Smiling Dimples */}
             <path
               d="M 270 244 Q 300 276 330 244"
-              stroke="#451A03"
+              stroke="#0F172A"
               strokeWidth="3.5"
               strokeLinecap="round"
               fill="none"
             />
             {/* Corner Dimples */}
-            <path d="M 268 241 C 270 246 273 246 273 246" stroke="#451A03" strokeWidth="3" strokeLinecap="round" fill="none" />
-            <path d="M 332 241 C 330 246 327 246 327 246" stroke="#451A03" strokeWidth="3" strokeLinecap="round" fill="none" />
+            <path d="M 268 241 C 270 246 273 246 273 246" stroke="#0F172A" strokeWidth="3" strokeLinecap="round" fill="none" />
+            <path d="M 332 241 C 330 246 327 246 327 246" stroke="#0F172A" strokeWidth="3" strokeLinecap="round" fill="none" />
           </g>
         </g>
 
@@ -433,21 +368,21 @@ export default function VaultisMascot({ className = '', greeting = 'Bonjour !' }
           <g className="mascot-wave-lines">
             <path
               d="M 520 134 C 536 148 536 168 520 182"
-              stroke="#F59E0B"
+              stroke="var(--card-back)"
               strokeWidth="3.5"
               strokeLinecap="round"
               fill="none"
             />
             <path
               d="M 534 126 C 554 148 554 174 534 196"
-              stroke="#FBBF24"
+              stroke="var(--frame-muted, #ffffff)"
               strokeWidth="3"
               strokeLinecap="round"
               fill="none"
             />
             <path
               d="M 548 120 C 572 148 572 182 548 210"
-              stroke="#FDE68A"
+              stroke="var(--frame-muted, #ffffff)"
               strokeWidth="2.5"
               strokeLinecap="round"
               fill="none"
@@ -457,14 +392,14 @@ export default function VaultisMascot({ className = '', greeting = 'Bonjour !' }
           {/* Arm Beam */}
           <path
             d="M 426 234 C 452 230 472 208 486 182"
-            stroke="#B45309"
+            stroke="var(--frame-text, #ffffff)"
             strokeWidth="15"
             strokeLinecap="round"
             fill="none"
           />
           <path
             d="M 426 234 C 452 230 472 208 486 182"
-            stroke="#F59E0B"
+            stroke="var(--card-back)"
             strokeWidth="11"
             strokeLinecap="round"
             fill="none"

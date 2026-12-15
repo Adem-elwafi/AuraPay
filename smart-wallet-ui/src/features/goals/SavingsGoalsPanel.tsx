@@ -287,7 +287,7 @@ export function SavingsGoalsPanel() {
                     label={goal.name}
                     className={cn(
                       "h-2",
-                      completed && "[&>div]:bg-emerald-600 dark:[&>div]:bg-emerald-500"
+                      completed && "[&>div]:bg-[var(--positive)]"
                     )}
                   />
                 </div>

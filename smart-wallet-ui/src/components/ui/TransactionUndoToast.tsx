@@ -76,11 +76,11 @@ export const TransactionUndoToast: React.FC<TransactionUndoToastProps> = ({
 
   return (
     <div className="fixed bottom-6 inset-x-4 mx-auto z-[var(--z-toast)] w-auto max-w-md animate-in fade-in slide-in-from-bottom-5 duration-300">
-      <div className="relative overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--surface-overlay)] backdrop-blur-xl p-4 shadow-2xl ring-1 ring-white/10">
+      <div className="relative overflow-hidden rounded-xl border border-[var(--line-strong)] bg-[var(--surface-overlay)] p-4 shadow-[var(--shadow-elevated)]">
         {/* Animated countdown progress line */}
         {!undone && !isUndoing && (
           <div
-            className="absolute top-0 start-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 transition-all duration-1000 ease-linear"
+            className="absolute top-0 start-0 h-1 bg-[var(--accent)] transition-all duration-1000 ease-linear"
             style={{ width: `${progressPercent}%` }}
           />
         )}
@@ -88,14 +88,14 @@ export const TransactionUndoToast: React.FC<TransactionUndoToastProps> = ({
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div
-              className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
+              className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--line)] ${
                 undoError
-                  ? "bg-rose-500/20 text-[var(--negative)]"
+                  ? "bg-[var(--negative-soft)] text-[var(--negative)]"
                   : undone
-                    ? "bg-amber-500/20 text-amber-500"
+                    ? "bg-[var(--warning-soft)] text-[var(--warning)]"
                     : isCredit
-                      ? "bg-emerald-500/20 text-[var(--positive)]"
-                      : "bg-rose-500/20 text-[var(--negative)]"
+                      ? "bg-[var(--positive-soft)] text-[var(--positive)]"
+                      : "bg-[var(--negative-soft)] text-[var(--negative)]"
               }`}
             >
               {undoError ? (
@@ -130,7 +130,7 @@ export const TransactionUndoToast: React.FC<TransactionUndoToastProps> = ({
                 type="button"
                 onClick={handleUndoClick}
                 disabled={isUndoing}
-                className="flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 px-3 py-1.5 text-xs font-bold text-amber-800 dark:text-amber-300 transition shadow-sm cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-xl border border-[var(--warning-soft)] bg-[var(--warning-soft)] hover:opacity-90 active:scale-95 px-3 py-1.5 text-xs font-bold text-[var(--warning)] transition cursor-pointer disabled:opacity-50"
               >
                 {isUndoing ? (
                   <>

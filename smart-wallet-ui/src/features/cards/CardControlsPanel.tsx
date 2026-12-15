@@ -335,17 +335,17 @@ export default function CardControlsPanel({
             {/* Status + Freeze CTA */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-4">
               <div className="min-w-0">
-                <p
-                  role="status"
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold",
-                    isCancelled
-                      ? "border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-300"
-                      : isFrozen
-                        ? "border-sky-500/30 bg-sky-500/10 text-sky-800 dark:text-sky-300"
-                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
-                  )}
-                >
+              <p
+                role="status"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold",
+                  isCancelled
+                    ? "border-[var(--negative-soft)] bg-[var(--negative-soft)] text-[var(--negative)]"
+                    : isFrozen
+                      ? "border-[var(--info-soft)] bg-[var(--info-soft)] text-[var(--info)]"
+                      : "border-[color:var(--accent-30)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                )}
+              >
                   {isCancelled ? (
                     <Ban className="h-3.5 w-3.5" aria-hidden />
                   ) : isFrozen ? (

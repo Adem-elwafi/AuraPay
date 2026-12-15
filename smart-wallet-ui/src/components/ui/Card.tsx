@@ -1,19 +1,24 @@
-import type { ElementType, HTMLAttributes, ReactNode, ComponentType } from "react";
+import type { ComponentType, ElementType, HTMLAttributes, ReactNode } from "react";
 import { cn } from "../../lib/cn";
+
+export type CardVariant = "default" | "hero" | "tinted";
 
 export interface CardProps extends HTMLAttributes<HTMLElement> {
   as?: ElementType;
   className?: string;
   children?: ReactNode;
+  variant?: CardVariant;
 }
 
-/** Flat hairline surface panel used across the smart wallet design system. */
-export function Card({ as: Tag = "section", className, children, ...props }: CardProps) {
+/** Flat hairline surface panel (1px border, no shadow, no gradients). */
+export function Card({ as: Tag = "section", className, children, variant = "default", ...props }: CardProps) {
   return (
     <Tag
       className={cn(
-        "relative rounded-2xl border border-[var(--line)] p-5 sm:p-6",
-        "bg-[var(--surface)] text-[var(--text)] shadow-none",
+        "relative min-w-0 overflow-hidden rounded-xl border border-[var(--line)] p-5 shadow-none sm:p-6",
+        "bg-[var(--surface)] text-[var(--text)]",
+        variant === "hero" && "bg-[var(--surface)]",
+        variant === "tinted" && "bg-[var(--surface-2)]",
         className
       )}
       {...props}
@@ -50,19 +55,19 @@ export function CardHeader({
   }
 
   return (
-    <div className={cn("flex items-start justify-between gap-4", className)}>
-      <div className="min-w-0">
+    <div className={cn("flex flex-wrap items-start justify-between gap-3 sm:gap-4", className)}>
+      <div className="min-w-0 flex-1">
         {eyebrow && <p className="eyebrow mb-1.5">{eyebrow}</p>}
         {title && (
-          <H className="flex items-center gap-2 text-base font-semibold tracking-tight text-[var(--text)] sm:text-[17px]">
+          <H className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.015em] text-[var(--text)] sm:text-[16px]">
             {Icon && <Icon className="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden />}
-            {title}
+            <span className="min-w-0">{title}</span>
           </H>
         )}
-        {description && <p className="mt-1 text-sm text-[var(--muted)]">{description}</p>}
+        {description && <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted)]">{description}</p>}
         {children}
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {action && <div className="min-w-0 max-w-full shrink-0">{action}</div>}
     </div>
   );
 }
@@ -106,7 +111,7 @@ export function CardAction({ children, className, ...props }: CardActionProps) {
   return (
     <button
       className={cn(
-        "rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer",
+        "rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--muted)] transition-[color,background-color] duration-200 hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]",
         className
       )}
       {...props}

@@ -430,7 +430,7 @@ export default function ProfileSessionCard({ storageLabel }: { storageLabel: str
         </Button>
 
         {/* Danger Zone — Delete Account */}
-        <div className="mt-4 rounded-2xl border border-rose-500/30 bg-[var(--negative-15)] p-4 text-start space-y-3">
+        <div className="mt-4 rounded-2xl border border-[var(--negative-soft)] bg-[var(--negative-soft)] p-4 text-start space-y-3">
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--negative)]" aria-hidden />
             <div className="min-w-0">
@@ -486,7 +486,7 @@ export default function ProfileSessionCard({ storageLabel }: { storageLabel: str
         })}
       >
         <div className="space-y-4">
-          <div className="rounded-xl border border-rose-500/30 bg-[var(--negative-15)] p-3.5 text-xs leading-relaxed text-[var(--text)]">
+          <div className="rounded-xl border border-[var(--negative-soft)] bg-[var(--negative-soft)] p-3.5 text-xs leading-relaxed text-[var(--text)] shadow-none">
             {tr("profile_delete_warning", {
               fr: "Cette opération efface immédiatement votre profil, votre historique local (IndexedDB) et vos données synchronisées dans le Cloud. Aucune récupération n'est possible.",
               en: "This action immediately erases your profile, local IndexedDB ledger, and synchronized cloud data. Recovery is not possible.",

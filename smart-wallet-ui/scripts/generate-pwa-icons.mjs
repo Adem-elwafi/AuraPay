@@ -8,44 +8,46 @@ import { deflateSync } from 'node:zlib'
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public')
 
-const BG = [5, 7, 10] // #05070a (theme_color)
-const EMERALD_TOP = [52, 211, 153] // #34d399
-const EMERALD_BOTTOM = [5, 150, 105] // #059669
+const BG = [21, 82, 99] // #155263 (plein bord : zéro anneau sombre sur l'icône maskable)
 const WHITE = [255, 255, 255]
 
-// "V" Vaultis, coordonnées normalisées 0..1 (centré, dans la zone sûre maskable de 80 %)
-const V_SHAPE = [
-  [0.3, 0.31], [0.405, 0.31], [0.5, 0.585], [0.595, 0.31],
-  [0.7, 0.31], [0.56, 0.69], [0.44, 0.69],
+// Monogramme "V" géométrique, coordonnées normalisées 0..1, centré dans la zone
+// sûre maskable (60 %–70 % de la largeur totale).
+const V_LEFT = [0.22, 0.2365]
+const V_APEX = [0.5, 0.7635]
+const V_RIGHT = [0.78, 0.2365]
+const HALF_STROKE = 0.055 // épaisseur totale 0.11 (≈ 3.6 / 32 comme dans le SVG)
+
+const distanceToSegment = (px, py, ax, ay, bx, by) => {
+  const dx = bx - ax
+  const dy = by - ay
+  const len2 = dx * dx + dy * dy
+  const t = len2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0
+  const cx = ax + t * dx
+  const cy = ay + t * dy
+  return Math.hypot(px - cx, py - cy)
+}
+
+// Prolonge une extrémité de `d` dans l'axe du segment (bouchons "square").
+const extendSegment = (ax, ay, bx, by, d) => {
+  const len = Math.hypot(bx - ax, by - ay) || 1
+  const ux = ((bx - ax) / len) * d
+  const uy = ((by - ay) / len) * d
+  return [ax - ux, ay - uy, bx + ux, by + uy]
+}
+
+const V_STROKES = [
+  extendSegment(V_LEFT[0], V_LEFT[1], V_APEX[0], V_APEX[1], HALF_STROKE),
+  extendSegment(V_APEX[0], V_APEX[1], V_RIGHT[0], V_RIGHT[1], HALF_STROKE),
 ]
 
-const pointInPolygon = (x, y, poly) => {
-  let inside = false
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i]
-    const [xj, yj] = poly[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
-}
+const isInk = (x, y) =>
+  V_STROKES.some(([ax, ay, bx, by]) => distanceToSegment(x, y, ax, ay, bx, by) <= HALF_STROKE)
 
-const inRoundedRect = (x, y, min, max, r) => {
-  if (x < min || x > max || y < min || y > max) return false
-  const cx = Math.min(Math.max(x, min + r), max - r)
-  const cy = Math.min(Math.max(y, min + r), max - r)
-  return (x - cx) ** 2 + (y - cy) ** 2 <= r * r
-}
+// Couleur d'un point : fond plein #155263 + "V" blanc anti-crénelé.
+const shade = (x, y) => (isInk(x, y) ? WHITE : BG)
 
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
-
-// Couleur d'un point (fond plein pour rester compatible "maskable")
-const shade = (x, y) => {
-  if (pointInPolygon(x, y, V_SHAPE)) return WHITE
-  if (inRoundedRect(x, y, 0.12, 0.88, 0.2)) return mix(EMERALD_TOP, EMERALD_BOTTOM, (x + y) / 2)
-  return BG
-}
-
-const render = (size, samples = 4) => {
+const render = (size, samples = 6) => {
   const raw = Buffer.alloc(size * (size * 4 + 1))
   for (let py = 0; py < size; py++) {
     const row = py * (size * 4 + 1)

@@ -5,8 +5,8 @@ import { useTr } from "../../components/useTr";
 import { useLanguage } from "../../context/LanguageContext";
 import { usePreferences } from "../../context/PreferencesContext";
 import { Card, CardHeader } from "../../components/ui/Card";
-import { ProgressBar, Segmented } from "../../components/ui/primitives";
-import { formatMoney } from "../../lib/format";
+import { MoneyValue, ProgressBar, Segmented } from "../../components/ui/primitives";
+import { cn } from "../../lib/cn";
 import FlowChart, { type FlowPoint } from "./FlowChart";
 
 export interface SpendingCategory {
@@ -62,16 +62,15 @@ export default function FlowAnalytics({
     { value: 7, label: t("period_7d") },
     { value: 30, label: t("period_30d") },
   ];
-  const eyebrow = tr("flow_eyebrow", { fr: "Performance", ar: "الأداء", en: "Performance" });
   const rangeLabel = range === 7 ? t("period_7d") : t("period_30d");
   const change = insight.spendingChange;
 
   if (points.length === 0) {
     return (
       <Card>
-        <CardHeader eyebrow={eyebrow} title={t("flow_analytics_title")} />
-        <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[var(--line-strong)] px-4 py-10 text-center">
-          <BarChart2 className="h-8 w-8 text-[var(--muted)] opacity-50" aria-hidden />
+        <CardHeader title={t("flow_analytics_title")} description={t("flow_analytics_subtitle")} />
+        <div className="mt-6 flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--surface-2)] px-4 py-10 text-center">
+          <BarChart2 className="h-8 w-8 text-[var(--muted)] opacity-60" aria-hidden />
           <p className="text-sm text-[var(--muted)]">
             {tr("flow_empty", { fr: "Aucune donnée de flux pour le moment.", ar: "لا توجد بيانات تدفق حالياً.", en: "No cash-flow data yet." })}
           </p>
@@ -89,26 +88,26 @@ export default function FlowAnalytics({
   return (
     <Card>
       <CardHeader
-        eyebrow={eyebrow}
         title={t("flow_analytics_title")}
         description={`${t("flow_analytics_subtitle")} · ${rangeLabel}`}
         action={
-          <div className="flex flex-col items-end gap-3 sm:flex-row sm:items-center sm:gap-5">
+          <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:justify-end sm:gap-5">
             <Segmented
               options={ranges}
               value={range}
               onChange={(v) => setRange(Number(v))}
               label={tr("flow_period", { fr: "Période", ar: "الفترة", en: "Period" })}
-              className="min-w-[160px]"
+              className="w-auto min-w-[140px] sm:min-w-[160px]"
             />
-            <div className="text-end">
-              <p className="eyebrow !text-[10px]">{t("net_balance")} · {rangeLabel}</p>
+            <div className="min-w-0 text-end">
+              <p className="text-[11px] font-medium text-[var(--muted)]">{t("net_balance")} · {rangeLabel}</p>
               <p
-                className={`tabular text-xl font-bold ${
-                  net >= 0 ? "text-[var(--accent-text)]" : "text-[var(--negative)]"
-                }`}
+                className={cn(
+                  "tabular text-xl font-semibold tracking-tight",
+                  net >= 0 ? "text-[var(--positive)]" : "text-[var(--negative)]"
+                )}
               >
-                {discreetMode ? "••••" : formatMoney(net, currency, undefined, { signed: true })}
+                {discreetMode ? "••••" : <MoneyValue value={net} currency={currency} signed className="text-xl font-semibold tracking-tight" />}
               </p>
             </div>
           </div>
@@ -127,11 +126,11 @@ export default function FlowAnalytics({
         {/* Spending breakdown */}
         <div>
           <h3 className="flex items-center gap-2 text-[15px] font-semibold text-[var(--text)]">
-            <PieChart className="h-4 w-4 text-[var(--accent)]" aria-hidden />
+            <PieChart className="h-4 w-4 text-[var(--accent-text)]" aria-hidden />
             {tr("flow_breakdown", { fr: "Répartition des dépenses", ar: "توزيع المصاريف", en: "Spending breakdown" })}
           </h3>
           {breakdown.length === 0 && (
-            <p className="mt-5 rounded-2xl border border-dashed border-[var(--line-strong)] px-4 py-6 text-center text-xs text-[var(--muted)]">
+            <p className="mt-5 rounded-xl border border-dashed border-[var(--line-strong)] px-4 py-6 text-center text-xs text-[var(--muted)]">
               {tr("flow_breakdown_empty", { fr: "Aucune dépense à répartir pour le moment.", ar: "لا توجد مصاريف لتوزيعها حالياً.", en: "No spending to break down yet." })}
             </p>
           )}
@@ -143,7 +142,7 @@ export default function FlowAnalytics({
                   <span className="tabular font-semibold text-[var(--muted)]">{b.share} %</span>
                 </div>
                 <div className="mt-1.5">
-                  <ProgressBar value={b.share} label={b.label} />
+                  <ProgressBar value={b.share} label={b.label} className="h-1.5" />
                 </div>
               </li>
             ))}
@@ -151,9 +150,9 @@ export default function FlowAnalytics({
         </div>
 
         {/* Insight card */}
-        <div className="flex flex-col justify-between rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/60 p-5">
+        <div className="flex flex-col justify-between rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-5">
           <div>
-            <p className="text-xs font-medium text-[var(--accent-text)]">
+            <p className="text-xs font-medium text-[var(--muted)]">
               {insight.title ?? tr("flow_insight_title", { fr: "Insight", ar: "رؤية مالية", en: "Insight" })}
             </p>
             <p className="mt-2 text-base font-semibold text-[var(--text)]">
@@ -184,10 +183,10 @@ export default function FlowAnalytics({
             <button
               type="button"
               onClick={onViewReport}
-              className="mt-5 flex items-center justify-between rounded-xl bg-[var(--surface)] px-4 py-3 text-xs font-semibold text-[var(--text)] transition hover:bg-[var(--line)]"
+              className="mt-5 flex items-center justify-between rounded-lg border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-xs font-semibold text-[var(--text)] transition-[background-color,border-color,color] duration-200 hover:bg-[var(--surface-3)] hover:border-[var(--line-strong)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             >
               <span>{tr("flow_report", { fr: "Voir le rapport financier complet", ar: "عرض التقرير المالي الكامل", en: "View the full financial report" })}</span>
-              <ArrowRight className="h-4 w-4 text-[var(--accent)] rtl:rotate-180" />
+              <ArrowRight className="h-4 w-4 text-[var(--accent-text)] rtl:rotate-180" aria-hidden />
             </button>
           )}
         </div>

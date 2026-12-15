@@ -6,21 +6,21 @@ import { cn } from "../../lib/cn";
 export type ButtonVariant = "primary" | "outline" | "subtle" | "ghost" | "danger" | "light" | "lime";
 export type ButtonSize = "sm" | "md" | "lg" | "icon";
 
+const SOLID =
+  "bg-[var(--accent)] text-[var(--accent-ink)] font-semibold hover:bg-[var(--accent-strong)] active:scale-[0.98]";
+
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary:
-    "bg-[var(--accent)] text-[var(--accent-ink)] font-semibold hover:brightness-110 active:scale-[0.98]",
-  lime:
-    "bg-[var(--accent)] text-[var(--accent-ink)] font-semibold hover:brightness-110 active:scale-[0.98]",
+  primary: SOLID,
+  lime: SOLID,
   light:
-    "border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-2)] active:scale-[0.98]",
+    "border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-2)] hover:border-[var(--line-strong)] active:scale-[0.98]",
   subtle:
     "border border-[var(--line)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-3)] active:scale-[0.98]",
   outline:
-    "border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] hover:text-[var(--accent-text)] hover:bg-[var(--accent-soft)] active:scale-[0.98]",
-  ghost:
-    "text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]",
+    "border border-[var(--line-strong)] bg-transparent text-[var(--text)] hover:border-[var(--accent)] hover:text-[var(--accent-text)] hover:bg-[var(--accent-soft)] active:scale-[0.98]",
+  ghost: "text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]",
   danger:
-    "border border-rose-500/30 bg-[var(--negative-15)] text-[var(--negative)] hover:border-rose-500/50",
+    "border border-[var(--negative-soft)] bg-[var(--negative-soft)] text-[var(--negative)] hover:border-[var(--negative)]/30",
 };
 
 const SIZES: Record<ButtonSize, string> = {
@@ -47,7 +47,7 @@ export type ButtonProps = BaseButtonProps &
   );
 
 /**
- * <Button variant="primary" size="md" to="/login">…</Button>
+ * <Button variant="primary" size="md" to="/login">.</Button>
  * `to` renders a router Link, `href` an <a>, otherwise a <button>.
  */
 export default function Button({
@@ -62,8 +62,8 @@ export default function Button({
   ...props
 }: ButtonProps) {
   const classes = cn(
-    "inline-flex items-center justify-center whitespace-nowrap font-semibold transition duration-200 cursor-pointer",
-    className?.includes("rounded-") ? "" : "rounded-xl",
+    "inline-flex items-center justify-center whitespace-nowrap font-semibold transition-[color,background-color,border-color,transform] duration-200 cursor-pointer",
+    className?.includes("rounded-") ? "" : "rounded-lg",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)]",
     "disabled:pointer-events-none disabled:opacity-50",
     VARIANTS[variant],

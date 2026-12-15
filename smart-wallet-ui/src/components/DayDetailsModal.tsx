@@ -99,9 +99,9 @@ export const DayDetailsModal: React.FC<DayDetailsModalProps> = ({
       headerIcon={<Calendar className="h-5 w-5" aria-hidden />}
     >
       {/* Calculation Cards */}
-      <div className="grid grid-cols-3 gap-2.5">
-        <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-3 text-center">
-          <p className="flex items-center justify-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+      <div className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-3">
+        <div className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-3 text-center shadow-none">
+          <p className="flex items-center justify-center gap-1 text-[11px] font-medium text-[var(--positive)]">
             <TrendingUp className="h-3 w-3" aria-hidden /> {t("daily_inflow")}
           </p>
           <p className="tabular mt-1 text-sm sm:text-base font-bold text-[var(--text)]" dir="ltr">
@@ -109,8 +109,8 @@ export const DayDetailsModal: React.FC<DayDetailsModalProps> = ({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-3 text-center">
-          <p className="flex items-center justify-center gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+        <div className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-3 text-center shadow-none">
+          <p className="flex items-center justify-center gap-1 text-[11px] font-medium text-[var(--negative)]">
             <TrendingDown className="h-3 w-3" aria-hidden /> {t("daily_outflow")}
           </p>
           <p className="tabular mt-1 text-sm sm:text-base font-bold text-[var(--text)]" dir="ltr">
@@ -118,14 +118,14 @@ export const DayDetailsModal: React.FC<DayDetailsModalProps> = ({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-3 text-center">
+        <div className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-3 text-center shadow-none">
           <p className="flex items-center justify-center gap-1 text-[11px] font-medium text-[var(--muted)]">
             <Calculator className="h-3 w-3" aria-hidden /> {t("daily_net")}
           </p>
           <p
             dir="ltr"
             className={`tabular mt-1 text-sm sm:text-base font-bold ${
-              net >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+              net >= 0 ? "text-[var(--positive)]" : "text-[var(--negative)]"
             }`}
           >
             {formatMoney(net, currency, undefined, { signed: true })}
@@ -165,9 +165,9 @@ export const DayDetailsModal: React.FC<DayDetailsModalProps> = ({
               return (
                 <li
                   key={tx.id}
-                  className="flex items-center justify-between pt-2.5 pb-1 px-1 rounded-xl hover:bg-[var(--surface-2)] transition"
+                  className="flex items-center justify-between gap-2 pt-2.5 pb-1 px-1 rounded-xl hover:bg-[var(--surface-2)] transition"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
                     <IconTile
                       icon={incoming ? ArrowDownLeft : ArrowUpRight}
                       tone={incoming ? "accent" : "negative"}
@@ -184,12 +184,12 @@ export const DayDetailsModal: React.FC<DayDetailsModalProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <p
-                      dir="ltr"
-                      className={`tabular text-xs font-bold ${
-                        incoming ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--text)]"
-                      }`}
-                    >
+                  <p
+                    dir="ltr"
+                    className={`tabular text-xs font-bold ${
+                      incoming ? "text-[var(--positive)]" : "text-[var(--text)]"
+                    }`}
+                  >
                       {formatMoney(signedAmount, currency, undefined, { signed: true })}
                     </p>
 
@@ -199,7 +199,7 @@ export const DayDetailsModal: React.FC<DayDetailsModalProps> = ({
                         onClick={() => onUndoTransaction(tx)}
                         title={t("undo_tx")}
                         aria-label={t("undo_tx")}
-                        className="grid h-7 w-7 place-items-center rounded-lg text-amber-600 dark:text-amber-400/80 hover:text-amber-500 hover:bg-amber-500/10 transition cursor-pointer"
+                        className="grid h-7 w-7 place-items-center rounded-lg text-[var(--warning)] hover:bg-[var(--warning-soft)] transition cursor-pointer"
                       >
                         <RotateCcw className="h-3.5 w-3.5" aria-hidden />
                       </button>

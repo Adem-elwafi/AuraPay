@@ -29,15 +29,15 @@ import type { Language } from "../lib/i18n";
 import { addMoney, getCurrencyDecimals, parseLocalizedAmount } from "../lib/money";
 
 const FALLBACK_CATEGORY_COLORS: Record<string, string> = {
-  ALIMENTATION: "#10b981",
-  CAFE: "#d97706",
-  LOGEMENT: "#0284c7",
-  FACTURES: "#7c3aed",
-  TRANSPORT: "#0d9488",
-  SANTE: "#e11d48",
-  LOISIRS: "#8b5cf6",
-  SHOPPING: "#db2777",
-  AUTRE: "#64748b",
+  ALIMENTATION: "var(--positive)",
+  CAFE: "var(--warning)",
+  LOGEMENT: "var(--info)",
+  FACTURES: "var(--accent)",
+  TRANSPORT: "var(--accent-light)",
+  SANTE: "var(--negative)",
+  LOISIRS: "var(--info)",
+  SHOPPING: "var(--warning)",
+  AUTRE: "var(--muted)",
 };
 
 function toMonthYear(date: Date): string {
@@ -75,7 +75,7 @@ function resolveCategoryColor(categoryId: string, categories: TunisianCategory[]
   return (
     categories.find((c) => c.id === categoryId)?.color ??
     FALLBACK_CATEGORY_COLORS[categoryId] ??
-    "#64748b"
+    "var(--muted)"
   );
 }
 
@@ -328,7 +328,7 @@ export default function BudgetsPage() {
 
           <span
             data-testid="budget-selected-month"
-            className="min-w-[9.5rem] text-center text-sm font-bold tracking-tight text-[var(--text)]"
+            className="min-w-0 px-1 text-center text-sm font-bold tracking-tight text-[var(--text)] sm:min-w-[9.5rem]"
           >
             {selectedMonthLabel}
           </span>

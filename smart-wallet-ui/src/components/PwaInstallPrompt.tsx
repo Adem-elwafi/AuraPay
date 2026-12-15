@@ -67,7 +67,7 @@ export default function PwaInstallPrompt() {
 
   return (
     <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] inset-x-4 z-[var(--z-banner)] md:bottom-6 md:right-6 md:left-auto md:max-w-md animate-in slide-in-from-bottom duration-300">
-      <div className="relative rounded-2xl border border-[var(--accent-20)] bg-[var(--surface-1)]/95 p-4 shadow-[0_12px_40px_rgba(0,0,0,0.6)] backdrop-blur-xl text-[var(--text)]">
+      <div className="relative rounded-xl border border-[var(--line-strong)] bg-[var(--surface-overlay)] p-4 shadow-[var(--shadow-elevated)] text-[var(--text)]">
         <button
           type="button"
           onClick={handleDismiss}
@@ -78,13 +78,13 @@ export default function PwaInstallPrompt() {
         </button>
 
         <div className="flex items-start gap-3 pr-6">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--accent)] text-slate-950 shadow-md">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--line)] bg-[var(--accent-soft)] text-[var(--accent-text)]">
             <Download className="h-5 w-5" />
           </div>
           <div>
             <h4 className="text-sm font-bold text-[var(--text)]">Installer SmartWallet</h4>
             <p className="mt-0.5 text-xs text-[var(--muted)] leading-relaxed">
-              Installez l'application sur votre écran d'accueil pour un accès instantané et 100% hors-ligne.
+              Installez l'application sur votre Accran d'accueil pour un accA"s instantanAc et 100% hors-ligne.
             </p>
           </div>
         </div>
@@ -95,10 +95,10 @@ export default function PwaInstallPrompt() {
               <span>Sur iPhone / iPad :</span>
             </div>
             <p className="flex items-center gap-1.5 leading-snug">
-              1. Appuyez sur <Share className="h-3.5 w-3.5 text-sky-400 inline" /> (Partager)
+              1. Appuyez sur <Share className="h-3.5 w-3.5 text-[var(--info)] inline" /> (Partager)
             </p>
             <p className="flex items-center gap-1.5 leading-snug mt-1">
-              2. Sélectionnez <PlusSquare className="h-3.5 w-3.5 text-emerald-400 inline" /> <strong>Sur l'écran d'accueil</strong>
+              2. SAclectionnez <PlusSquare className="h-3.5 w-3.5 text-[var(--accent-text)] inline" /> <strong>Sur l'Accran d'accueil</strong>
             </p>
           </div>
         ) : (

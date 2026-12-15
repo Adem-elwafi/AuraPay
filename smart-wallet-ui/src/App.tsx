@@ -30,7 +30,7 @@ const TermsPage = lazy(() => import('./pages/TermsPage'))
 /** Branded placeholder shown while a page chunk or the initial session is loading. */
 function PageSkeleton() {
   return (
-    <div role="status" aria-busy="true" aria-label="SmartWallet" className="min-h-screen bg-[var(--bg)] p-4 sm:p-8">
+    <div role="status" aria-busy="true" aria-label="SmartWallet" className="min-h-dvh bg-[var(--bg)] p-4 sm:p-8">
       <div className="mx-auto max-w-6xl animate-pulse space-y-6">
         <div className="h-3 w-32 rounded-full bg-[var(--accent)] opacity-40" />
         <div className="h-9 w-64 max-w-full rounded-xl bg-[var(--surface)]" />

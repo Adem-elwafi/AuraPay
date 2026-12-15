@@ -90,7 +90,7 @@ export default function CardsPage() {
           en: "Virtual cards, server-enforced controls and multi-currency wallets",
         })}
         actions={
-          <Button variant="outline" size="sm" to="/budgets">
+          <Button variant="outline" size="sm" to="/budgets" className="rounded-full">
             {tr("nav_budgets", { fr: "Budgets", ar: "الميزانيات", en: "Budgets" })}{" "}
             <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
           </Button>
@@ -139,7 +139,7 @@ export default function CardsPage() {
                       data-testid={`card-selector-${card.id}`}
                       onClick={() => setSelectedCardId(card.id)}
                       className={cn(
-                        "inline-flex min-w-0 max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition cursor-pointer",
+                        "inline-flex min-w-0 max-w-full items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-semibold transition cursor-pointer",
                         selected
                           ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
                           : "border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--text)]"
@@ -157,7 +157,7 @@ export default function CardsPage() {
             )}
 
             {cardsQuery.isPending && !cardsQuery.data ? (
-              <Skeleton className="h-52 w-full rounded-2xl" />
+              <Skeleton className="h-52 w-full max-w-[430px] mx-auto lg:mx-0 rounded-2xl" />
             ) : (
               <EliteCard
                 balance={cardWallet?.balance ?? wallet?.balance ?? 0}
@@ -170,24 +170,28 @@ export default function CardsPage() {
                 status={activeCard?.status}
                 freezeOverride={activeCard ? activeCard.status === "FROZEN" : cardFrozen}
                 interactive
+                className="mx-auto lg:mx-0"
               />
             )}
 
-            <div className="grid gap-2.5 sm:grid-cols-2">
+            <div className="mx-auto grid w-full max-w-[430px] gap-2.5 min-[420px]:grid-cols-2 lg:mx-0">
               <Button
                 variant="outline"
+                className="min-w-0"
                 onClick={() => void copyAccount()}
                 disabled={!activeCard?.maskedPan && !account}
               >
-                {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
-                {t("copy")} ·{" "}
-                {activeCard?.maskedPan
-                  ? tr("cards_card_number", { fr: "N° de carte", ar: "رقم البطاقة", en: "Card no." })
-                  : tr("cards_account_number", { fr: "N° de compte", ar: "رقم الحساب", en: "Account no." })}
+                {copied ? <Check className="h-4 w-4 shrink-0" aria-hidden /> : <Copy className="h-4 w-4 shrink-0" aria-hidden />}
+                <span className="truncate">
+                  {t("copy")} ·{" "}
+                  {activeCard?.maskedPan
+                    ? tr("cards_card_number", { fr: "N° de carte", ar: "رقم البطاقة", en: "Card no." })
+                    : tr("cards_account_number", { fr: "N° de compte", ar: "رقم الحساب", en: "Account no." })}
+                </span>
               </Button>
-              <Button variant="subtle" onClick={toggleDiscreetMode} aria-pressed={discreetMode}>
-                {discreetMode ? <Eye className="h-4 w-4" aria-hidden /> : <EyeOff className="h-4 w-4" aria-hidden />}
-                {discreetMode ? t("nav_show_balances") : t("nav_hide_balances")}
+              <Button variant="subtle" className="min-w-0" onClick={toggleDiscreetMode} aria-pressed={discreetMode}>
+                {discreetMode ? <Eye className="h-4 w-4 shrink-0" aria-hidden /> : <EyeOff className="h-4 w-4 shrink-0" aria-hidden />}
+                <span className="truncate">{discreetMode ? t("nav_show_balances") : t("nav_hide_balances")}</span>
               </Button>
             </div>
           </div>

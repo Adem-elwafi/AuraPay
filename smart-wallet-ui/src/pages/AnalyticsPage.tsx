@@ -497,7 +497,7 @@ export default function AnalyticsPage() {
                 aria-pressed={active}
                 onClick={() => setRangePreset(preset)}
                 className={cn(
-                  "rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer",
+                  "rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer",
                   active
                     ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
                     : "border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--text)]"

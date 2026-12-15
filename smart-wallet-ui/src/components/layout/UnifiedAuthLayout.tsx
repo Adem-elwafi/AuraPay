@@ -56,7 +56,7 @@ export default function UnifiedAuthLayout({
   const renderControls = (variant: "mobile" | "desktop") => (
     <div className="flex items-center gap-2">
       <div
-        className="inline-flex items-center rounded-full border border-[var(--line)] bg-[var(--surface-2)] p-0.5"
+        className="inline-flex items-center rounded-lg border border-[var(--line)] bg-[var(--surface-2)] p-0.5"
         role="group"
         aria-label={t("nav_language")}
       >
@@ -66,10 +66,10 @@ export default function UnifiedAuthLayout({
             type="button"
             onClick={() => setLanguage(item.value)}
             className={cn(
-              "rounded-full px-2.5 text-[11px] font-semibold transition cursor-pointer",
+              "rounded-md px-2.5 text-[11px] font-semibold transition cursor-pointer",
               variant === "mobile" ? "py-1.5" : "py-1",
               language === item.value
-                ? "bg-[var(--accent)] text-[var(--accent-ink)] shadow-2xs"
+                ? "bg-[var(--accent)] text-[var(--accent-ink)]"
                 : "text-[var(--muted)] hover:text-[var(--text)]"
             )}
           >
@@ -84,7 +84,7 @@ export default function UnifiedAuthLayout({
         aria-label={t("nav_theme_toggle")}
         title={t("nav_theme_toggle")}
         className={cn(
-          "grid shrink-0 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)] cursor-pointer",
+          "grid shrink-0 place-items-center rounded-lg border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)] cursor-pointer",
           variant === "mobile" ? "h-9 w-9" : "h-8 w-8"
         )}
       >
@@ -94,27 +94,22 @@ export default function UnifiedAuthLayout({
   );
 
   return (
-    <div className="relative min-h-[100dvh] md:min-h-screen w-full bg-[var(--bg)] md:bg-[var(--bg-2)] text-[var(--text)] flex flex-col md:items-center md:justify-center p-0 md:p-6 lg:p-8 overflow-x-hidden selection:bg-emerald-500 selection:text-white transition-colors duration-300">
+    <div className="relative min-h-dvh w-full bg-[var(--bg)] md:bg-[var(--bg-2)] text-[var(--text)] flex flex-col md:items-center md:justify-center p-0 md:p-6 lg:p-8 overflow-x-hidden selection:bg-[var(--accent-25)] selection:text-[var(--text)] transition-[background-color,color] duration-300">
       {/* Artistic background accents (desktop only) */}
       <div className="hidden md:block">
-        <FintechCashFlowCorner className="fixed bottom-0 start-0 w-[480px] lg:w-[540px] z-0 dark:opacity-20" />
-        <FintechStatsCorner className="fixed top-0 end-0 w-[480px] lg:w-[540px] z-0 dark:opacity-20" />
-
-        <div
-          className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.45)_0%,transparent_70%)] dark:opacity-15 z-0"
-          aria-hidden="true"
-        />
+        <FintechCashFlowCorner className="fixed bottom-0 start-0 w-[480px] lg:w-[540px] z-0 text-[var(--accent)] opacity-70 dark:opacity-40" />
+        <FintechStatsCorner className="fixed top-0 end-0 w-[480px] lg:w-[540px] z-0 text-[var(--accent)] opacity-70 dark:opacity-40" />
       </div>
 
       {/* Full-bleed screen on mobile, Precision Fintech split card from md up */}
-      <div className="relative z-10 w-full flex-1 md:flex-initial md:max-w-[980px] min-h-[100dvh] md:min-h-[600px] bg-[var(--bg)] md:bg-[var(--surface)] rounded-none md:rounded-[28px] border-0 md:border md:border-[var(--line)] shadow-none md:shadow-[0_25px_60px_-15px_rgba(0,0,0,0.22),0_10px_25px_-5px_rgba(16,185,129,0.1)] overflow-hidden flex flex-col md:flex-row">
-        {/* Left Section: Deep Forest-Emerald Panel (desktop only) */}
-        <section className="relative hidden md:flex md:w-[44%] lg:w-[42%] bg-gradient-to-br from-[#0c3326] via-[#09271d] to-[#061b14] p-9 flex-col justify-between items-center text-center text-white overflow-hidden">
-          <FintechBankPattern className="z-0 opacity-75" />
+      <div className="relative z-10 w-full flex-1 md:flex-initial md:max-w-[980px] min-h-dvh md:min-h-[min(600px,calc(100dvh-2rem))] bg-[var(--bg)] md:bg-[var(--surface)] rounded-none md:rounded-2xl border-0 md:border md:border-[var(--line-strong)] shadow-none md:shadow-[var(--shadow-elevated)] overflow-hidden flex flex-col md:flex-row">
+        {/* Left Section: flat Wefha frame brand panel (desktop only) */}
+        <section className="relative hidden md:flex md:w-[44%] lg:w-[42%] bg-[var(--frame-bg)] text-[var(--frame-text)] p-9 [@media(max-height:760px)]:p-6 flex-col justify-between items-center text-center overflow-hidden">
+          <FintechBankPattern className="z-0" />
 
           <div className="relative z-10 w-full flex items-center justify-between gap-2">
             <Logo to="/" theme="dark" />
-            <span className="hidden sm:inline-block text-[10px] font-semibold tracking-wider text-emerald-100/80 uppercase px-2.5 py-1 rounded-full bg-emerald-950/50 border border-emerald-300/20">
+            <span className="hidden sm:inline-block text-[10px] font-semibold tracking-wider text-[var(--frame-muted)] uppercase px-2.5 py-1 rounded-md bg-[var(--frame-surface)] border border-[var(--frame-border)]">
               {tr("auth_private_banking", {
                 fr: "Banque Privée",
                 en: "Private Banking",
@@ -126,14 +121,14 @@ export default function UnifiedAuthLayout({
           <div className="relative z-10 my-auto py-5 sm:py-6 flex flex-col items-center max-w-xs">
             {isLogin ? (
               <>
-                <h2 className="text-2xl sm:text-[30px] font-extrabold text-white tracking-tight leading-tight">
+                <h2 className="text-2xl sm:text-[30px] font-bold text-[var(--frame-text)] tracking-tight leading-tight">
                   {tr("auth_panel_login_title", {
                     fr: "Bonjour !",
                     en: "Hello!",
                     ar: "مرحباً!",
                   })}
                 </h2>
-                <p className="mt-2 text-xs sm:text-sm text-emerald-50/85 leading-relaxed font-normal">
+                <p className="mt-2 text-xs sm:text-sm text-[var(--frame-muted)] leading-relaxed font-normal">
                   {tr("auth_panel_login_sub", {
                     fr: "Entrez vos coordonnées et découvrez nos services financiers nouvelle génération.",
                     en: "Enter your credentials to access next-generation personal wealth management.",
@@ -143,14 +138,14 @@ export default function UnifiedAuthLayout({
               </>
             ) : (
               <>
-                <h2 className="text-2xl sm:text-[30px] font-extrabold text-white tracking-tight leading-tight">
+                <h2 className="text-2xl sm:text-[30px] font-bold text-[var(--frame-text)] tracking-tight leading-tight">
                   {tr("auth_panel_register_title", {
                     fr: "Ravi de vous revoir !",
                     en: "Welcome Back!",
                     ar: "أهلاً بعودتك!",
                   })}
                 </h2>
-                <p className="mt-2 text-xs sm:text-sm text-emerald-50/85 leading-relaxed font-normal">
+                <p className="mt-2 text-xs sm:text-sm text-[var(--frame-muted)] leading-relaxed font-normal">
                   {tr("auth_panel_register_sub", {
                     fr: "Pour rester connecté avec nous, connectez-vous avec vos identifiants personnels.",
                     en: "Already have an account? Sign in with your personal credentials.",
@@ -160,7 +155,7 @@ export default function UnifiedAuthLayout({
               </>
             )}
 
-            <div className="my-4 sm:my-5 flex items-center justify-center">
+            <div className="my-4 sm:my-5 [@media(max-height:760px)]:my-2 flex items-center justify-center">
               <VaultisMascot
                 greeting={
                   mascotGreeting ||
@@ -168,29 +163,29 @@ export default function UnifiedAuthLayout({
                     ? tr("auth_mascot_welcome", { fr: "Bienvenue !", en: "Welcome!", ar: "أهلاً بك!" })
                     : tr("auth_mascot_back", { fr: "Ravi de vous revoir !", en: "Good to see you!", ar: "سعداء بعودتك!" }))
                 }
-                className="w-full max-w-[210px] sm:max-w-[235px] h-auto"
+                className="w-full max-w-[210px] sm:max-w-[235px] [@media(max-height:760px)]:max-w-[150px] h-auto"
               />
             </div>
 
             {isLogin ? (
               <Link
                 to="/register"
-                className="inline-flex items-center justify-center px-10 py-3 rounded-full border-2 border-emerald-300/70 text-white text-xs sm:text-sm font-bold uppercase tracking-wider hover:bg-white hover:border-white hover:text-[#09271d] transition duration-200 shadow-sm active:scale-95"
+                className="inline-flex items-center justify-center px-10 py-3 rounded-lg border border-[var(--frame-border)] text-[var(--frame-text)] text-xs sm:text-sm font-semibold uppercase tracking-wider hover:bg-[var(--frame-active-bg)] hover:text-[var(--frame-active-ink)] transition-colors duration-200 active:scale-95"
               >
                 {t("register_button")}
               </Link>
             ) : (
               <Link
                 to="/login"
-                className="inline-flex items-center justify-center px-10 py-3 rounded-full border-2 border-emerald-300/70 text-white text-xs sm:text-sm font-bold uppercase tracking-wider hover:bg-white hover:border-white hover:text-[#09271d] transition duration-200 shadow-sm active:scale-95"
+                className="inline-flex items-center justify-center px-10 py-3 rounded-lg border border-[var(--frame-border)] text-[var(--frame-text)] text-xs sm:text-sm font-semibold uppercase tracking-wider hover:bg-[var(--frame-active-bg)] hover:text-[var(--frame-active-ink)] transition-colors duration-200 active:scale-95"
               >
                 {t("login_button")}
               </Link>
             )}
           </div>
 
-          <div className="relative z-10 text-[11px] text-emerald-100/75 flex items-center gap-1.5 pt-2">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-300 shrink-0" aria-hidden />
+          <div className="relative z-10 text-[11px] text-[var(--frame-muted)] flex items-center gap-1.5 pt-2">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
             <span>JWT · Row Level Security · Offline-First</span>
           </div>
         </section>
@@ -207,7 +202,7 @@ export default function UnifiedAuthLayout({
                   en: "Back to home",
                   ar: "العودة إلى الصفحة الرئيسية",
                 })}
-                className="grid h-9 w-9 -ms-1.5 shrink-0 place-items-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+                className="grid h-9 w-9 -ms-1.5 shrink-0 place-items-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
               >
                 <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden />
               </Link>
@@ -217,14 +212,14 @@ export default function UnifiedAuthLayout({
             {renderControls("mobile")}
           </header>
 
-          <div className="flex-1 flex flex-col px-5 pt-6 pb-[calc(env(safe-area-inset-bottom)+2rem)] md:p-10 lg:p-12">
+          <div className="flex-1 flex flex-col px-5 pt-6 pb-[calc(env(safe-area-inset-bottom)+2rem)] md:p-10 lg:p-12 [@media(max-height:760px)]:md:p-6">
             {/* Desktop Top-End Language & Theme Controls */}
             <div className="hidden md:flex w-full items-center justify-end mb-4">
               {renderControls("desktop")}
             </div>
 
             <div className="w-full max-w-md md:max-w-[390px] mx-auto my-auto flex flex-col items-stretch md:items-center">
-              <h1 className="text-2xl sm:text-[28px] lg:text-[32px] font-bold md:font-extrabold text-[var(--text)] md:text-[var(--accent-text)] tracking-tight text-start md:text-center">
+              <h1 className="text-2xl sm:text-[28px] lg:text-[32px] font-bold md:font-extrabold text-[var(--text)] md:text-[var(--text)] tracking-tight text-start md:text-center">
                 {title}
               </h1>
 
@@ -259,14 +254,14 @@ export default function UnifiedAuthLayout({
                 <span className="h-px flex-1 bg-[var(--line)]" aria-hidden="true" />
               </div>
 
-              {/* Circular Social OAuth Buttons Row */}
+              {/* Flat OAuth Buttons Row */}
               <div className="flex items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={() => handleSocialClick("Google")}
                   title={tr("auth_google", { fr: "Continuer avec Google", en: "Continue with Google", ar: "المتابعة باستخدام Google" })}
                   aria-label={tr("auth_google", { fr: "Continuer avec Google", en: "Continue with Google", ar: "المتابعة باستخدام Google" })}
-                  className="w-11 h-11 rounded-full border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:shadow-md transition-all flex items-center justify-center cursor-pointer active:scale-95"
+                  className="w-11 h-11 rounded-lg border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-[color,background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] flex items-center justify-center cursor-pointer active:scale-95"
                 >
                   <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden>
                     <path
@@ -293,7 +288,7 @@ export default function UnifiedAuthLayout({
                   onClick={() => handleSocialClick("Microsoft")}
                   title={tr("auth_microsoft", { fr: "Continuer avec Microsoft", en: "Continue with Microsoft", ar: "المتابعة باستخدام Microsoft" })}
                   aria-label={tr("auth_microsoft", { fr: "Continuer avec Microsoft", en: "Continue with Microsoft", ar: "المتابعة باستخدام Microsoft" })}
-                  className="w-11 h-11 rounded-full border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:shadow-md transition-all flex items-center justify-center cursor-pointer active:scale-95"
+                  className="w-11 h-11 rounded-lg border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-[color,background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] flex items-center justify-center cursor-pointer active:scale-95"
                 >
                   <svg className="h-4 w-4" viewBox="0 0 23 23" aria-hidden>
                     <path fill="#f35325" d="M1 1h10v10H1z" />
@@ -308,7 +303,7 @@ export default function UnifiedAuthLayout({
                   onClick={() => handleSocialClick("GitHub")}
                   title={tr("auth_github", { fr: "Continuer avec GitHub", en: "Continue with GitHub", ar: "المتابعة باستخدام GitHub" })}
                   aria-label={tr("auth_github", { fr: "Continuer avec GitHub", en: "Continue with GitHub", ar: "المتابعة باستخدام GitHub" })}
-                  className="w-11 h-11 rounded-full border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:shadow-md text-[var(--text)] transition-all flex items-center justify-center cursor-pointer active:scale-95"
+                  className="w-11 h-11 rounded-lg border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] text-[var(--text)] transition-[color,background-color,border-color,transform] flex items-center justify-center cursor-pointer active:scale-95"
                 >
                   <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden>
                     <path

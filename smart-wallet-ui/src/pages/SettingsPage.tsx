@@ -100,7 +100,7 @@ export default function SettingsPage() {
               )}
             >
               <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              {label}
+              <span className="min-w-0 truncate">{label}</span>
             </button>
           );
         })}
